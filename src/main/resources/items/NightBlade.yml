@@ -26,7 +26,8 @@ blindness:
   cooldown-ticks: 600
   # Visible enemies within this distance, in blocks (1..16).
   radius: 6.0
-  duration-ticks: 80
+  # 120 ticks = six seconds of blackout.
+  duration-ticks: 120
   # Cost submitted to compatible shield protection before applying blindness.
   shield-cost: 4.0
 
@@ -46,6 +47,8 @@ visuals:
   blind-veil:
     # Disable only the visual veil while keeping the blindness potion effect.
     enabled: true
-    model: bloodlegendary:blind_veil
+    # Full-screen title glyph; requires the updated resource-pack font provider.
+    screen-overlay: true
+    model: runeslegendary:night_blackout
     # Distance from the victim's eye to each private veil panel (0.8..2 blocks).
     distance: 1.25

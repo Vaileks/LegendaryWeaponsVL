@@ -24,7 +24,7 @@ import java.util.UUID;
 final class BlindVeil implements SeasonVisuals.Effect {
     static final NamespacedKey MARKER = new NamespacedKey("legendaryweaponsvl", "night_blind_veil");
     private static final NamespacedKey DEFAULT_MODEL =
-            NamespacedKey.fromString("bloodlegendary:blind_veil");
+            NamespacedKey.fromString("runeslegendary:night_blackout");
     private static final List<Vector3f> NORMALS =
             List.of(
                     new Vector3f(1, 0, 0), new Vector3f(-1, 0, 0),
@@ -34,10 +34,9 @@ final class BlindVeil implements SeasonVisuals.Effect {
     private final Player viewer;
     private final UUID world;
     private final double distance;
+    private final boolean screenOverlay;
     private final List<ItemDisplay> panels = new ArrayList<>();
     private int remaining;
-    private int age;
-    private float growth;
     private boolean closed;
 
     BlindVeil(JavaPlugin plugin, Player viewer, SeasonItem blade, int duration) {
@@ -45,6 +44,7 @@ final class BlindVeil implements SeasonVisuals.Effect {
         this.viewer = viewer;
         world = viewer.getWorld().getUID();
         distance = blade.number("visuals.blind-veil.distance", 1.25, .8, 2);
+        screenOverlay = blade.config().getBoolean("visuals.blind-veil.screen-overlay", true);
         refresh(duration);
         NamespacedKey model =
                 NamespacedKey.fromString(
@@ -74,13 +74,13 @@ final class BlindVeil implements SeasonVisuals.Effect {
                                             display.setShadowRadius(0);
                                             display.setViewRange(.2f);
                                             display.setTeleportDuration(0);
-                                            display.setInterpolationDuration(1);
+                                            display.setInterpolationDuration(0);
                                             display.getPersistentDataContainer()
                                                     .set(
                                                             MARKER,
                                                             PersistentDataType.STRING,
                                                             viewer.getUniqueId().toString());
-                                            display.setTransformation(transform(face, 0));
+                                            display.setTransformation(transform(face));
                                         });
                 panels.add(panel);
                 viewer.showEntity(plugin, panel);
@@ -102,8 +102,8 @@ final class BlindVeil implements SeasonVisuals.Effect {
                 .setDirection(new org.bukkit.util.Vector(0, 0, 1));
     }
 
-    private Transformation transform(int face, float growth) {
-        float side = (float) (distance * 2.02) * growth;
+    private Transformation transform(int face) {
+        float side = (float) (distance * 2.08);
         return new Transformation(
                 new Vector3f(),
                 new Quaternionf().rotationTo(new Vector3f(0, 0, 1), NORMALS.get(face)),
@@ -128,9 +128,6 @@ final class BlindVeil implements SeasonVisuals.Effect {
             return false;
         }
         if (blindness.getDuration() >= 0) remaining = Math.min(remaining, blindness.getDuration());
-        float blend = Math.min(1f, Math.min(++age / 6f, remaining / 8f));
-        float desiredGrowth = blend * blend * (3 - 2 * blend);
-        growth += Math.max(-.2f, Math.min(.2f, desiredGrowth - growth));
         for (int i = 0; i < panels.size(); i++) {
             ItemDisplay panel = panels.get(i);
             if (!panel.teleport(position(i))) {
@@ -138,8 +135,11 @@ final class BlindVeil implements SeasonVisuals.Effect {
                 return false;
             }
             panel.setInterpolationDelay(0);
-            panel.setTransformation(transform(i, growth));
+            panel.setTransformation(transform(i));
         }
+        // A GUI glyph covers nearby geometry and third-person views as well.
+        // Its unique private-use character is supplied by the resource-pack overlay.
+        if (screenOverlay) viewer.sendTitle("§0\uDB80\uDC01", "", 0, remaining, 0);
         remaining--;
         return true;
     }
@@ -147,6 +147,7 @@ final class BlindVeil implements SeasonVisuals.Effect {
     public void close() {
         if (closed) return;
         closed = true;
+        if (screenOverlay && viewer.isOnline()) viewer.resetTitle();
         for (ItemDisplay panel : panels) {
             if (plugin.isEnabled()) viewer.hideEntity(plugin, panel);
             panel.remove();

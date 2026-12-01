@@ -117,6 +117,22 @@ public final class SeasonWeaponsTest {
 
     void phase(int age) throws Exception {
         if (age == 1) {
+            var previous = new org.bukkit.configuration.file.YamlConfiguration();
+            previous.set("blindness.duration-ticks", 80);
+            previous.set("visuals.blind-veil.model", "bloodlegendary:blind_veil");
+            check(SeasonWeapons.migrateVeil(previous), "previous stock veil migrates");
+            check(previous.getInt("blindness.duration-ticks") == 120,
+                    "previous stock duration becomes six seconds");
+            check(previous.getString("visuals.blind-veil.model").equals("runeslegendary:night_blackout"),
+                    "previous veil receives opaque model");
+            check(!SeasonWeapons.migrateVeil(previous), "veil migration is idempotent");
+            previous.set("blindness.duration-ticks", 110);
+            previous.set("visuals.blind-veil.model", "custom:veil");
+            check(!SeasonWeapons.migrateVeil(previous)
+                            && previous.getInt("blindness.duration-ticks") == 110
+                            && previous.getString("visuals.blind-veil.model").equals("custom:veil"),
+                    "custom veil configuration survives migration");
+
             var plugin = Bukkit.getPluginManager().getPlugin("LegendaryWeaponsVL");
             check(plugin != null && plugin.isEnabled(), "main plugin enabled");
             module = (SeasonWeapons) field(SeasonWeapons.class, "instance").get(null);
@@ -234,14 +250,36 @@ public final class SeasonWeaponsTest {
                         "veil is hidden from attacker");
                 check(target.player.canSee(panel), "victim can see veil");
                 check(!panel.isPersistent(), "veil is never saved in world");
+                check(panel.getTransformation().getScale().x > 2.5f,
+                        "blackout panels cover seams at full size immediately");
+                check(panel.getInterpolationDuration() == 0, "blackout cannot fade to a gap");
                 check(
                         panel.getItemStack()
                                 .getItemMeta()
                                 .getItemModel()
                                 .asString()
-                                .equals("bloodlegendary:blind_veil"),
+                                .equals("runeslegendary:night_blackout"),
                         "uses supplied resource-pack veil");
             }
+            @SuppressWarnings("unchecked")
+            var outbound = (java.util.Queue<Object>) target.channel.getClass()
+                    .getMethod("outboundMessages").invoke(target.channel);
+            boolean blackoutTitle = false;
+            for (Object packet : outbound) {
+                if (!packet.getClass().getSimpleName().equals("ClientboundSetTitleTextPacket")) continue;
+                for (Method method : packet.getClass().getMethods()) {
+                    if (method.getParameterCount() == 0
+                            && method.getReturnType().getName().equals("net.minecraft.network.chat.Component")) {
+                        Object text = method.invoke(packet);
+                        String value = (String) type("net.minecraft.network.chat.Component")
+                                .getMethod("getString").invoke(text);
+                        if (value.equals("\uDB80\uDC01")) blackoutTitle = true;
+                    }
+                }
+            }
+            check(blackoutTitle, "victim receives full-screen blackout title packet");
+            int duration = target.player.getPotionEffect(PotionEffectType.BLINDNESS).getDuration();
+            check(duration >= 115 && duration <= 120, "default blackout lasts six seconds");
             var current = module.blindVeils.get(target.player.getUniqueId());
             blindTarget(80);
             check(

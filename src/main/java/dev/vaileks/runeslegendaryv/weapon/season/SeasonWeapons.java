@@ -118,6 +118,21 @@ public final class SeasonWeapons implements Listener {
         return List.of(blade, spear);
     }
 
+    /** Upgrade previous stock veil settings while preserving custom durations and models. */
+    public static boolean migrateVeil(org.bukkit.configuration.file.YamlConfiguration config) {
+        boolean changed = false;
+        if (config.isSet("blindness.duration-ticks")
+                && config.getInt("blindness.duration-ticks") == 80) {
+            config.set("blindness.duration-ticks", 120);
+            changed = true;
+        }
+        if ("bloodlegendary:blind_veil".equals(config.getString("visuals.blind-veil.model"))) {
+            config.set("visuals.blind-veil.model", "runeslegendary:night_blackout");
+            changed = true;
+        }
+        return changed;
+    }
+
     public static void disable() {
         if (instance == null) return;
         SeasonWeapons m = instance;
@@ -371,7 +386,7 @@ public final class SeasonWeapons implements Listener {
     }
 
     private void blind(LivingEntity target) {
-        int duration = blade.integer("blindness.duration-ticks", 80, 1, 200);
+        int duration = blade.integer("blindness.duration-ticks", 120, 1, 200);
         PotionEffect effect =
                 new PotionEffect(PotionEffectType.BLINDNESS, duration, 0, true, true, true);
         BlindAttempt attempt = new BlindAttempt(target, effect);

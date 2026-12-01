@@ -241,6 +241,14 @@ public final class RunesLegendaryV extends JavaPlugin implements Listener, TabEx
             } catch (IOException e) {
                 throw new IllegalStateException(e);
             }
+            if (key.equals("NightBlade")
+                    && dev.vaileks.runeslegendaryv.weapon.season.SeasonWeapons.migrateVeil(yaml)) {
+                try {
+                    yaml.save(file);
+                } catch (IOException error) {
+                    throw new IllegalStateException("Cannot upgrade " + file, error);
+                }
+            }
             language.applyItem(key, yaml, file);
             configs.put(key, yaml);
             combined.set(key, yaml);

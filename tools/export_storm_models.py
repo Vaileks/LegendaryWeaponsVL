@@ -1,4 +1,4 @@
-"""Export the three Gungnir effects as a resource-pack overlay."""
+"""Export Gungnir effects and the Night Blade blackout as a resource-pack overlay."""
 import base64
 import json
 from pathlib import Path
@@ -53,9 +53,38 @@ for name in ('storm_ring', 'ice_crest', 'ice_shard'):
     path = ASSETS / 'textures/effect' / (name + '.png')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_bytes(base64.b64decode(source['textures'][0]['source'].split(',')[1]))
+# One opaque texel scales without transparency or filtered edge gaps.
+import struct
+import zlib
+
+def png_chunk(kind, data):
+    return struct.pack('>I', len(data)) + kind + data + struct.pack('>I', zlib.crc32(kind + data))
+
+black = (b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', struct.pack('>2I5B', 1, 1, 8, 6, 0, 0, 0))
+         + png_chunk(b'IDAT', zlib.compress(b'\x00\x00\x00\x00\xff')) + png_chunk(b'IEND', b''))
+(ASSETS / 'textures/effect/night_blackout.png').write_bytes(black)
+(ASSETS / 'models/effect/night_blackout.json').write_text(json.dumps({
+    'textures': {'0': 'runeslegendary:effect/night_blackout'},
+    'elements': [{'from': [0, 0, 8], 'to': [16, 16, 8], 'faces': {
+        side: {'uv': [0, 0, 16, 16], 'texture': '#0'} for side in ('north', 'south')}}]
+}) + '\n')
+(ASSETS / 'items/night_blackout.json').write_text(json.dumps({
+    'model': {'type': 'minecraft:model', 'model': 'runeslegendary:effect/night_blackout'}
+}) + '\n')
+# Fonts merge providers across packs. A dedicated character leaves ordinary text intact.
+font = ASSETS.parent / 'minecraft/font/default.json'
+font.parent.mkdir(parents=True, exist_ok=True)
+font.write_text(json.dumps({'providers': [{'type': 'bitmap',
+    'file': 'runeslegendary:effect/night_blackout.png', 'height': 4096,
+    'ascent': 2048, 'chars': ['\U000F0001']} ]}) + '\n')
 output = ROOT / 'dist/Gungnir-Storm-RP.zip'
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
-    for path in sorted(ASSETS.rglob('*')):
+    archive.writestr('README.txt',
+        'Merge assets into the server resource pack.\n'
+        'If assets/minecraft/font/default.json already exists, append the supplied provider\n'
+        'to its providers array instead of replacing that file. Keep all existing providers.\n'
+        'Reload the updated resource pack on clients; then restart the server plugin.\n')
+    for path in sorted(ASSETS.parent.rglob('*')):
         if path.is_file():
             archive.write(path, path.relative_to(ASSETS.parents[1]))
 print(output)
