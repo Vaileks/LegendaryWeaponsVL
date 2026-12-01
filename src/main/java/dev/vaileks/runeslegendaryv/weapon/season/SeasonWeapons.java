@@ -148,6 +148,14 @@ public final class SeasonWeapons implements Listener {
         if (config.isSet("blindness.duration-ticks") && config.getInt("blindness.duration-ticks") == 160) {
             config.set("blindness.duration-ticks", 100); changed = true;
         }
+        if (config.isSet("shadow.duration-ticks") && config.getInt("shadow.duration-ticks") == 40) {
+            config.set("shadow.duration-ticks", 100);
+            changed = true;
+        }
+        if (config.isSet("visuals.bats.duration-ticks")) {
+            config.set("visuals.bats.duration-ticks", null);
+            changed = true;
+        }
         return changed;
     }
 
@@ -272,7 +280,6 @@ public final class SeasonWeapons implements Listener {
     boolean enemy(Player player, Entity entity) {
         if (!(entity instanceof LivingEntity target)
                 || target == player
-                || SeasonVisuals.cosmetic(target)
                 || target.isDead()
                 || !target.isValid()
                 || target instanceof org.bukkit.entity.ArmorStand
@@ -354,9 +361,7 @@ public final class SeasonWeapons implements Listener {
                     player,
                     item,
                     blade.integer("night.cooldown-ticks", 12000, 1, 72000));
-            effects.add(SeasonVisuals.bats(plugin, player,
-                    blade.integer("visuals.bats.count", 6, 0, 16),
-                    blade.integer("visuals.bats.duration-ticks", 30, 1, 80)));
+            SeasonVisuals.bats(player, blade.integer("visuals.bats.count", 6, 0, 16));
             player.getWorld()
                     .playSound(player.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, 1, .6f);
         } else {
@@ -381,12 +386,10 @@ public final class SeasonWeapons implements Listener {
                     player,
                     item,
                     blade.integer("blindness.cooldown-ticks", 600, 1, 72000));
-            effects.add(SeasonVisuals.bats(plugin, player,
-                    blade.integer("visuals.bats.count", 6, 0, 16),
-                    blade.integer("visuals.bats.duration-ticks", 30, 1, 80)));
+            SeasonVisuals.bats(player, blade.integer("visuals.bats.count", 6, 0, 16));
             shadows.compute(player.getUniqueId(), (id, previous) -> {
                 if (previous != null) previous.close();
-                return new NightShadow(plugin, player, blade.integer("shadow.duration-ticks", 40, 1, 100), () -> tick);
+                return new NightShadow(plugin, player, blade.integer("shadow.duration-ticks", 100, 1, 1200), () -> tick);
             });
         }
     }
@@ -585,16 +588,6 @@ public final class SeasonWeapons implements Listener {
             target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,
                     blade.integer("slowness.duration-ticks", 40, 1, 1200),
                     blade.integer("slowness.amplifier", 0, 0, 4), true, false, true));
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void cosmeticHit(org.bukkit.event.entity.ProjectileHitEvent event) {
-        if (SeasonVisuals.cosmetic(event.getHitEntity())) event.setCancelled(true);
-    }
-
-    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
-    public void cosmeticDamage(org.bukkit.event.entity.EntityDamageEvent event) {
-        if (SeasonVisuals.cosmetic(event.getEntity())) event.setCancelled(true);
     }
 
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)

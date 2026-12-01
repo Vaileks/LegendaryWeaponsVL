@@ -55,6 +55,12 @@ public final class Language {
                 selected.set(nightLore, bundled(plugin, code).getStringList(nightLore));
                 selected.save(selectedFile);
             }
+            var oldNightLore = selected.getStringList(nightLore);
+            var updatedNightLore = upgradeShadowLore(oldNightLore);
+            if (!oldNightLore.equals(updatedNightLore)) {
+                selected.set(nightLore, updatedNightLore);
+                selected.save(selectedFile);
+            }
             String previousReload =
                     code.equals("ru")
                             ? "&aRunesLegendaryV: настройки обновлены."
@@ -69,6 +75,16 @@ public final class Language {
         }
         selected.setDefaults(bundled(plugin, code));
         current = this;
+    }
+
+    private static java.util.List<String> upgradeShadowLore(java.util.List<String> lines) {
+        return lines.stream().map(line -> switch (line) {
+            case "ПКМ — закрыть врагам обзор: 5 секунд днём, 8 ночью. Слепота и Тьма. Владелец получает эффект Теневого Клинка на 2 секунды." ->
+                    "ПКМ — закрыть врагам обзор: 5 секунд днём, 8 ночью. Слепота и Тьма. Владелец получает эффект Теневого Клинка на 5 секунд.";
+            case "Right Click — close nearby enemies’ eyes for 5 seconds by day or 8 at night. Applies Blindness and Darkness. The wielder gains Shadow Blade for 2 seconds." ->
+                    "Right Click — close nearby enemies’ eyes for 5 seconds by day or 8 at night. Applies Blindness and Darkness. The wielder gains Shadow Blade for 5 seconds.";
+            default -> line;
+        }).toList();
     }
 
     private static java.util.List<String> previousNightLore(String language) {
@@ -117,6 +133,14 @@ public final class Language {
                 || item.getStringList("lore-abilities").equals(previousNightLore("en")))) {
             item.set("lore-abilities", null);
             migrated = true;
+        }
+        if (key.equals("NightBlade") && item.isSet("lore-abilities")) {
+            var oldLore = item.getStringList("lore-abilities");
+            var newLore = upgradeShadowLore(oldLore);
+            if (!oldLore.equals(newLore)) {
+                item.set("lore-abilities", newLore);
+                migrated = true;
+            }
         }
         // Remove only known old defaults. Custom item text remains an explicit override.
         for (String path : section.getKeys(true)) {

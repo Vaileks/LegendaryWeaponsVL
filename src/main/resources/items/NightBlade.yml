@@ -32,11 +32,10 @@ night:
   server-cooldown-ticks: 12000
   start-time: 14000
 shadow:
-  duration-ticks: 40
+  duration-ticks: 100
 visuals:
   bats:
     count: 6
-    duration-ticks: 30
   blind-veil:
     enabled: true
     screen-overlay: true

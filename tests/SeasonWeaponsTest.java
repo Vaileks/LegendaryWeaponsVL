@@ -51,6 +51,7 @@ public final class SeasonWeaponsTest {
     static int checks;
     int age;
     SeasonWeapons module;
+    List<Bat> spawnedBats = List.of();
     NativePlayer owner, target;
     Location origin;
     World world;
@@ -111,6 +112,7 @@ public final class SeasonWeaponsTest {
     void close() {
         try {
             if (module != null) SeasonWeapons.disable();
+            for (Bat bat : spawnedBats) bat.remove();
             for (NativePlayer p : players) p.close();
             if (world != null) world.removePluginChunkTickets(harness);
         } catch (Exception e) {
@@ -140,9 +142,13 @@ public final class SeasonWeaponsTest {
             var previous = new org.bukkit.configuration.file.YamlConfiguration();
             previous.set("blindness.duration-ticks", 80);
             previous.set("visuals.blind-veil.model", "bloodlegendary:blind_veil");
+            previous.set("shadow.duration-ticks", 40);
+            previous.set("visuals.bats.duration-ticks", 30);
             check(SeasonWeapons.migrateVeil(previous), "previous stock veil migrates");
             check(previous.getInt("blindness.duration-ticks") == 100,
                     "previous stock duration becomes five daytime seconds");
+            check(previous.getInt("shadow.duration-ticks") == 100, "old shadow default upgrades to five seconds");
+            check(!previous.isSet("visuals.bats.duration-ticks"), "obsolete bat removal timer is retired");
             check(previous.getString("visuals.blind-veil.model").equals("runeslegendary:night_blackout"),
                     "previous veil receives opaque model");
             check(!SeasonWeapons.migrateVeil(previous), "veil migration is idempotent");
@@ -253,6 +259,10 @@ public final class SeasonWeaponsTest {
             check(world.getTime() == 14000, "second player cannot restart server night");
         }
         if (age == 48) {
+            var nightBats = world.getEntitiesByClass(Bat.class);
+            check(nightBats.size() == 6, "night-call bats remain beyond the former removal timer");
+            for (Bat bat : nightBats) bat.remove();
+
             var cave = new Location(world, origin.getBlockX() + 15.5, 80, origin.getBlockZ() + 3.5);
             check(!NightCycle.night(world), "daytime cave does not count as nighttime");
             world.getBlockAt(cave).setType(Material.SEA_LANTERN, true);
@@ -300,11 +310,20 @@ public final class SeasonWeaponsTest {
             check(owner.player.hasPotionEffect(PotionEffectType.INVISIBILITY)
                             && owner.player.getPotionEffect(PotionEffectType.SPEED).getAmplifier() == 2,
                     "activation grants the real Shadow Blade potion pair");
-            var bats = world.getEntitiesByClass(Bat.class).stream().filter(SeasonVisuals::cosmetic).toList();
-            check(bats.size() == 6, "activation spawns six cosmetic bats");
-            check(bats.stream().allMatch(b -> !b.isPersistent() && !b.hasAI() && b.isInvulnerable()),
-                    "cosmetic bats cannot persist or act as combat mobs");
-            check(bats.stream().noneMatch(b -> module.enemy(owner.player, b)), "bats never become legendary targets");
+            spawnedBats = new ArrayList<>(world.getEntitiesByClass(Bat.class));
+            check(spawnedBats.size() == 6, "activation spawns six vanilla bats");
+            check(spawnedBats.stream().allMatch(b -> b.hasAI() && b.hasGravity()
+                            && !b.isInvulnerable() && !b.isSilent() && b.isCollidable()),
+                    "bats retain vanilla AI, gravity, sound and damage");
+            check(spawnedBats.stream().allMatch(b -> b.getPersistentDataContainer().isEmpty()),
+                    "bats have no plugin control tags");
+            // Keep independent spear-targeting scenarios clear of vanilla wildlife.
+            Location batArea = origin.clone().add(32, 10, 0);
+            for (int x = -1; x <= 1; x++)
+                for (int z = -1; z <= 1; z++)
+                    world.addPluginChunkTicket(batArea.getChunk().getX() + x,
+                            batArea.getChunk().getZ() + z, harness);
+            for (Bat bat : spawnedBats) bat.teleport(batArea);
 
             check(
                     module.blindVeils.size() == 1 && veilPanels().size() == 6,
@@ -565,9 +584,19 @@ public final class SeasonWeaponsTest {
             check(attack.isCancelled(), "fully frozen victim cannot attack");
         }
         if (age == 100) {
-            check(target.player.canSee(owner.player) && module.shadows.isEmpty(), "wielder is visible after two seconds");
-            check(world.getEntitiesByClass(Bat.class).stream().noneMatch(SeasonVisuals::cosmetic),
-                    "all cosmetic bats expire without leftovers");
+            check(!target.player.canSee(owner.player) && !module.shadows.isEmpty(),
+                    "Shadow Blade lasts beyond the previous two-second duration");
+            check(spawnedBats.stream().allMatch(Bat::isValid),
+                    "vanilla bats remain after the old cosmetic timeout");
+        }
+        if (age == 160) {
+            check(target.player.canSee(owner.player) && module.shadows.isEmpty(),
+                    "wielder is visible after five seconds");
+            check(spawnedBats.stream().allMatch(Bat::isValid),
+                    "bats remain after Shadow Blade ends");
+            // These are real vanilla mobs; remove only the test fixtures before homing tests.
+            for (Bat bat : spawnedBats) bat.remove();
+            spawnedBats = List.of();
         }
         if (age == 105) {
             check(module.flights.isEmpty(), "hit projectile removed");

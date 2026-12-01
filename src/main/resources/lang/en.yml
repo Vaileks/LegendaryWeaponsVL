@@ -205,7 +205,7 @@
       ],
       "lore-abilities": [
         "At night — +0.5 base damage and +30% movement speed.",
-        "Right Click — close nearby enemies’ eyes for 5 seconds by day or 8 at night. Applies Blindness and Darkness. The wielder gains Shadow Blade for 2 seconds.",
+        "Right Click — close nearby enemies’ eyes for 5 seconds by day or 8 at night. Applies Blindness and Darkness. The wielder gains Shadow Blade for 5 seconds.",
         "Nighttime hit — 30% chance to apply Slowness I for 2 seconds.",
         "Sneak + Right Click — turn the whole server to night for 2 minutes."
       ]
