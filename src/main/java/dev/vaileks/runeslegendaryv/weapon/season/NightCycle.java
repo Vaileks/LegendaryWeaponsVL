@@ -112,13 +112,8 @@ final class NightCycle {
         world.getPersistentDataContainer().remove(APPLIED);
     }
 
-    static boolean dark(org.bukkit.Location at, SeasonItem blade) {
-        int threshold = blade.integer("passive.darkness-threshold", 0, 0, 15);
-        if (at.getBlock().getLightFromBlocks() > threshold) return false;
-        World world = at.getWorld();
-        long time = world.getTime();
-        return (world.getEnvironment() == World.Environment.NORMAL && time >= 13000 && time < 23000)
-                || (blade.config().getBoolean("passive.underground-darkness", true)
-                        && at.getBlock().getLightFromSky() <= threshold);
+    static boolean night(World world) {
+        return world.getEnvironment() == World.Environment.NORMAL
+                && world.getTime() >= 13000 && world.getTime() < 23000;
     }
 }

@@ -39,10 +39,8 @@ final class BlindVeil implements SeasonVisuals.Effect {
     private final EyeOverlay eye;
     private final int closingTicks;
     private final int openingTicks;
-    private final int weaknessAmplifier;
-    private final boolean weaknessEnabled;
-    private final boolean darknessEnabled;
-    private boolean debuffsApplied;
+    private boolean darknessApplied;
+    private final int faceParticleCount;
     private int age;
     private int frame;
     private int startFrame;
@@ -59,9 +57,7 @@ final class BlindVeil implements SeasonVisuals.Effect {
         eye = new EyeOverlay(viewer);
         closingTicks = blade.integer("visuals.blind-veil.close-ticks", 12, 0, 40);
         openingTicks = blade.integer("visuals.blind-veil.open-ticks", 16, 0, 40);
-        weaknessEnabled = blade.config().getBoolean("blindness.weakness-enabled", true);
-        darknessEnabled = blade.config().getBoolean("blindness.darkness-enabled", true);
-        weaknessAmplifier = blade.integer("blindness.weakness-amplifier", 0, 0, 4);
+        faceParticleCount = blade.integer("visuals.blind-veil.face-particle-count", 4, 0, 16);
         refresh(duration);
         NamespacedKey model =
                 NamespacedKey.fromString(
@@ -112,11 +108,12 @@ final class BlindVeil implements SeasonVisuals.Effect {
         remaining = Math.max(remaining, Math.max(1, Math.min(12080, duration)));
         startFrame = frame;
         age = 0;
-        debuffsApplied = false;
+        darknessApplied = false;
     }
 
-    static int duration(SeasonItem blade) {
-        return blade.integer("blindness.duration-ticks", 160, 1, 12000)
+    static int duration(SeasonItem blade, org.bukkit.World world) {
+        return blade.integer(NightCycle.night(world) ? "blindness.night-duration-ticks" : "blindness.duration-ticks",
+                NightCycle.night(world) ? 160 : 100, 1, 12000)
                 + blade.integer("visuals.blind-veil.close-ticks", 12, 0, 40)
                 + blade.integer("visuals.blind-veil.open-ticks", 16, 0, 40);
     }
@@ -169,13 +166,16 @@ final class BlindVeil implements SeasonVisuals.Effect {
         }
         if (blindness.getDuration() >= 0) remaining = Math.min(remaining, blindness.getDuration());
         frame = animationFrame(age++, remaining, closingTicks, openingTicks, startFrame);
-        if (!debuffsApplied && age > closingTicks) {
-            int hold = Math.max(1, remaining - openingTicks);
-            if (weaknessEnabled) viewer.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                    PotionEffectType.WEAKNESS, hold, weaknessAmplifier, true, false, true));
-            if (darknessEnabled) viewer.addPotionEffect(new org.bukkit.potion.PotionEffect(
-                    PotionEffectType.DARKNESS, hold, 0, true, false, true));
-            debuffsApplied = true;
+        if (!darknessApplied && age > closingTicks) {
+            viewer.addPotionEffect(new org.bukkit.potion.PotionEffect(PotionEffectType.DARKNESS,
+                    Math.max(1, remaining - openingTicks), 0, true, false, true));
+            darknessApplied = true;
+        }
+        if (age % 3 == 0 && faceParticleCount > 0) {
+            var face = viewer.getEyeLocation();
+            face.add(face.getDirection().multiply(.28));
+            viewer.getWorld().spawnParticle(org.bukkit.Particle.DUST, face, faceParticleCount, .16, .12, .12, 0,
+                    new org.bukkit.Particle.DustOptions(org.bukkit.Color.BLACK, .7f));
         }
         if (screenOverlay) eye.show(frame);
         for (int i = 0; i < panels.size(); i++) {

@@ -46,12 +46,11 @@ public final class Presentation {
                         .color(epic ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.GOLD)
                         .decoration(TextDecoration.ITALIC, false));
         lore.add(1, Component.empty());
-        if (key.equals("NightBlade"))
-            lore.add(line(" +" + number(Math.max(0, Math.min(1,
-                    config.getDouble("passive.movement-speed-bonus", .15))) * 100)
-                    + "% " + dev.vaileks.runeslegendaryv.config.Language.text("tooltip.movement"),
-                    NamedTextColor.DARK_GREEN));
-
+        if (key.equals("NightBlade")) {
+            double movement = (value(item, meta, Attributes.MOVEMENT_SPEED, 1) - 1) * 100;
+            if (movement > .001) lore.add(line(" +" + number(movement) + "% "
+                    + dev.vaileks.runeslegendaryv.config.Language.text("tooltip.movement"), NamedTextColor.DARK_GREEN));
+        }
         ServerCompat.lore(meta, lore);
         String palette =
                 switch (key) {
@@ -84,6 +83,7 @@ public final class Presentation {
                 meta, style == null ? new NamespacedKey("legendaryweaponsvl", palette) : style);
         meta.addItemFlags(
                 ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_UNBREAKABLE);
+        if (key.equals("NightBlade")) meta.removeItemFlags(ItemFlag.HIDE_ENCHANTS);
         item.setItemMeta(meta);
     }
 

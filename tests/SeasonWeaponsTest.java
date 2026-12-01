@@ -141,8 +141,8 @@ public final class SeasonWeaponsTest {
             previous.set("blindness.duration-ticks", 80);
             previous.set("visuals.blind-veil.model", "bloodlegendary:blind_veil");
             check(SeasonWeapons.migrateVeil(previous), "previous stock veil migrates");
-            check(previous.getInt("blindness.duration-ticks") == 160,
-                    "previous stock duration becomes eight seconds");
+            check(previous.getInt("blindness.duration-ticks") == 100,
+                    "previous stock duration becomes five daytime seconds");
             check(previous.getString("visuals.blind-veil.model").equals("runeslegendary:night_blackout"),
                     "previous veil receives opaque model");
             check(!SeasonWeapons.migrateVeil(previous), "veil migration is idempotent");
@@ -224,12 +224,29 @@ public final class SeasonWeaponsTest {
             check(meta.getItemModel().asString().endsWith("night_blade"), "night model selected");
             check(
                     meta.getAttributeModifiers(Attribute.ATTACK_DAMAGE).stream()
-                            .anyMatch(m -> Math.abs(m.getAmount() - 13) < .001),
+                            .anyMatch(m -> Math.abs(m.getAmount() - 7.5) < .001),
                     "night damage buff");
             check(
-                    owner.player.hasPotionEffect(PotionEffectType.SPEED)
-                            && owner.player.getPotionEffect(PotionEffectType.SPEED).getAmplifier() == 2,
-                    "darkness grants Speed III");
+                    meta.getAttributeModifiers(Attribute.MOVEMENT_SPEED).stream()
+                            .anyMatch(m -> Math.abs(m.getAmount() - .30) < .0001),
+                    "nighttime grants exactly thirty percent movement");
+            check(BlindVeil.duration(module.blade, world) == 188, "nighttime veil holds for eight seconds");
+            check(meta.getEnchantLevel(Registry.ENCHANTMENT.get(NamespacedKey.minecraft("sharpness"))) == 11,
+                    "blade has real Sharpness XI");
+            check(!meta.hasItemFlag(ItemFlag.HIDE_ENCHANTS), "Sharpness XI is visible");
+            check(!owner.player.hasPotionEffect(PotionEffectType.SPEED), "night passive does not apply Speed III");
+            module.blade.config().set("slowness.chance", 1.0);
+            var strike = new org.bukkit.event.entity.EntityDamageByEntityEvent(owner.player, target.player,
+                    org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, 1);
+            module.nightStrike(strike);
+            var slow = target.player.getPotionEffect(PotionEffectType.SLOWNESS);
+            check(slow != null && slow.getAmplifier() == 0 && slow.getDuration() == 40,
+                    "successful nighttime proc gives Slowness I for two seconds");
+            target.player.removePotionEffect(PotionEffectType.SLOWNESS);
+            module.blade.config().set("slowness.chance", 0.0);
+            module.nightStrike(strike);
+            check(!target.player.hasPotionEffect(PotionEffectType.SLOWNESS), "zero chance never applies slowness");
+            module.blade.config().set("slowness.chance", .30);
             target.player.getInventory().setItemInMainHand(module.blade.getItem());
             target.player.setSneaking(true);
             click(target.player);
@@ -237,15 +254,15 @@ public final class SeasonWeaponsTest {
         }
         if (age == 48) {
             var cave = new Location(world, origin.getBlockX() + 15.5, 80, origin.getBlockZ() + 3.5);
-            check(NightCycle.dark(cave, module.blade), "unlit cave counts as darkness during daytime");
+            check(!NightCycle.night(world), "daytime cave does not count as nighttime");
             world.getBlockAt(cave).setType(Material.SEA_LANTERN, true);
             var heldModifiers = owner.player.getInventory().getItemInMainHand().getItemMeta()
                     .getAttributeModifiers(Attribute.MOVEMENT_SPEED);
-            check(heldModifiers != null && heldModifiers.stream().anyMatch(m -> Math.abs(m.getAmount() - .15) < .001
+            check(heldModifiers != null && heldModifiers.stream().anyMatch(m -> Math.abs(m.getAmount()) < .001
                             && m.getSlotGroup() == EquipmentSlotGroup.MAINHAND),
-                    "main hand always grants exactly fifteen percent movement");
-            check(owner.player.getInventory().getItemInMainHand().getItemMeta().lore().toString().contains("15%"),
-                    "movement attribute is visible in lore");
+                    "daytime blade grants no movement bonus");
+            check(!owner.player.getInventory().getItemInMainHand().getItemMeta().lore().toString().contains("15%"),
+                    "retired permanent movement bonus is absent from lore");
 
             check(world.getFullTime() == time, "original frozen daylight time restored");
             check(
@@ -261,6 +278,12 @@ public final class SeasonWeaponsTest {
                             .asString()
                             .endsWith("night_blade_day"),
                     "day model restored");
+            check(BlindVeil.duration(module.blade, world) == 128, "daytime veil holds for five seconds");
+            module.blade.config().set("slowness.chance", 1.0);
+            module.nightStrike(new org.bukkit.event.entity.EntityDamageByEntityEvent(owner.player, target.player,
+                    org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK, 1));
+            check(!target.player.hasPotionEffect(PotionEffectType.SLOWNESS), "daytime hit cannot proc nighttime slowness");
+            module.blade.config().set("slowness.chance", .30);
             owner.player.setSneaking(false);
             click(owner.player);
             check(
@@ -273,6 +296,16 @@ public final class SeasonWeaponsTest {
                     "blindness player cooldown");
         }
         if (age == 50) {
+            check(!target.player.canSee(owner.player), "Shadow Blade conceals wielder and armor");
+            check(owner.player.hasPotionEffect(PotionEffectType.INVISIBILITY)
+                            && owner.player.getPotionEffect(PotionEffectType.SPEED).getAmplifier() == 2,
+                    "activation grants the real Shadow Blade potion pair");
+            var bats = world.getEntitiesByClass(Bat.class).stream().filter(SeasonVisuals::cosmetic).toList();
+            check(bats.size() == 6, "activation spawns six cosmetic bats");
+            check(bats.stream().allMatch(b -> !b.isPersistent() && !b.hasAI() && b.isInvulnerable()),
+                    "cosmetic bats cannot persist or act as combat mobs");
+            check(bats.stream().noneMatch(b -> module.enemy(owner.player, b)), "bats never become legendary targets");
+
             check(
                     module.blindVeils.size() == 1 && veilPanels().size() == 6,
                     "one private veil surrounds victim: tracked="
@@ -303,15 +336,15 @@ public final class SeasonWeaponsTest {
                     "client mask never creates a real helmet");
             var animated = module.blindVeils.get(target.player.getUniqueId());
             for (int i = 0; i < 12; i++) check(animated.update(), "closing animation stays active");
-            check(target.player.getPotionEffect(PotionEffectType.WEAKNESS).getAmplifier() == 0,
-                    "closed eye grants Weakness I");
+            check(!target.player.hasPotionEffect(PotionEffectType.WEAKNESS),
+                    "veil does not apply the removed weakness debuff");
             check(target.player.hasPotionEffect(PotionEffectType.DARKNESS), "closed eye grants Darkness");
-            check(target.player.getPotionEffect(PotionEffectType.DARKNESS).getDuration() >= 155,
-                    "closed-eye debuffs last eight seconds");
+            check(target.player.getPotionEffect(PotionEffectType.DARKNESS).getDuration() >= 90 && target.player.getPotionEffect(PotionEffectType.DARKNESS).getDuration() <= 100,
+                    "daytime darkness lasts five closed-eye seconds");
             for (ItemDisplay panel : veilPanels())
                 check(panel.getTransformation().getScale().x > 2.5f, "closed eye has no world seams");
             int duration = target.player.getPotionEffect(PotionEffectType.BLINDNESS).getDuration();
-            check(duration >= 183 && duration <= 188, "eight-second hold plus closing and opening");
+            check(duration >= 123 && duration <= 128, "five-second daytime hold plus closing and opening");
             var current = module.blindVeils.get(target.player.getUniqueId());
             blindTarget(80);
             check(
@@ -416,11 +449,7 @@ public final class SeasonWeaponsTest {
             check(module.flights.size() == 1, "cooldown prevents repeat flight");
         }
         if (age == 64) {
-            check(!NightCycle.dark(new Location(world, origin.getBlockX() + 15.5, 80,
-                            origin.getBlockZ() + 3.5), module.blade),
-                    "lit cave does not grant darkness power");
-            check(module.blade.integer("passive.darkness-threshold", -1, -1, 15) == 0,
-                    "darkness requires zero light rather than the former dim-light threshold");
+            check(!NightCycle.night(world), "illumination and cave location do not create nighttime");
 
             check(
                     java.util.Arrays.stream(owner.player.getInventory().getStorageContents())
@@ -534,6 +563,11 @@ public final class SeasonWeaponsTest {
                             2);
             module.frozenAttack(attack);
             check(attack.isCancelled(), "fully frozen victim cannot attack");
+        }
+        if (age == 100) {
+            check(target.player.canSee(owner.player) && module.shadows.isEmpty(), "wielder is visible after two seconds");
+            check(world.getEntitiesByClass(Bat.class).stream().noneMatch(SeasonVisuals::cosmetic),
+                    "all cosmetic bats expire without leftovers");
         }
         if (age == 105) {
             check(module.flights.isEmpty(), "hit projectile removed");
@@ -695,6 +729,31 @@ public final class SeasonWeaponsTest {
             stormCases();
         }
         if (age == 250) {
+            var plugin = (dev.vaileks.runeslegendaryv.RunesLegendaryV) Bukkit.getPluginManager().getPlugin("LegendaryWeaponsVL");
+            var extra = new NativePlayer(world, "ShadowOverlap", origin.getX() + 12, 80, origin.getZ() + 12);
+            var gamble = plugin.gambleSword();
+            int[] clock = {0};
+            var shadow = new NightShadow(plugin, extra.player, 40, () -> clock[0]);
+            extra.player.getInventory().setItemInMainHand(gamble.getItem());
+            gamble.activate(extra.player, extra.player.getInventory().getItemInMainHand(),
+                    dev.vaileks.runeslegendaryv.weapon.gamble.GamblePower.SHADOW);
+            check(gamble.shadowActive(extra.player), "overlapping lucky-sword shadow is active");
+            clock[0] = 40;
+            shadow.update();
+            check(!owner.player.canSee(extra.player), "night shadow expiry preserves lucky-sword concealment");
+            gamble.quit(new PlayerQuitEvent(extra.player, net.kyori.adventure.text.Component.empty()));
+            check(owner.player.canSee(extra.player), "last shadow lease restores visibility");
+            clock[0] = 0;
+            shadow = new NightShadow(plugin, extra.player, 40, () -> clock[0]);
+            gamble.activate(extra.player, extra.player.getInventory().getItemInMainHand(),
+                    dev.vaileks.runeslegendaryv.weapon.gamble.GamblePower.SHADOW);
+            gamble.quit(new PlayerQuitEvent(extra.player, net.kyori.adventure.text.Component.empty()));
+            check(!owner.player.canSee(extra.player), "lucky-sword expiry preserves night shadow");
+            clock[0] = 40;
+            shadow.update();
+            check(owner.player.canSee(extra.player), "night shadow releases transferred viewers");
+            extra.close();
+            players.remove(extra);
             blindTarget(4);
             check(veilPanels().size() == 6, "short blindness creates veil");
         }

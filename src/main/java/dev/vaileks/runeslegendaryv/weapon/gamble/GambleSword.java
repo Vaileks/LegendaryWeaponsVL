@@ -103,6 +103,11 @@ public final class GambleSword extends AbstractLegendaryWeapon implements Listen
         plugin = (RunesLegendaryV) context.plugin();
     }
 
+    public boolean shadowActive(Player player) {
+        Session session = sessions.get(player.getUniqueId());
+        return session != null && session.power == GamblePower.SHADOW;
+    }
+
     public void start() {
         for (Player player : Bukkit.getOnlinePlayers()) {
             var scale = player.getAttribute(Attributes.SCALE);
@@ -712,10 +717,11 @@ public final class GambleSword extends AbstractLegendaryWeapon implements Listen
             var scale = state.owner.getAttribute(Attributes.SCALE);
             if (scale != null) ServerCompat.removeModifier(scale, scaleKey);
         }
-        for (UUID id : state.viewers) {
-            Player viewer = Bukkit.getPlayer(id);
-            if (viewer != null) viewer.showEntity(plugin, state.owner);
-        }
+        if (!dev.vaileks.runeslegendaryv.weapon.season.NightShadow.keepHidden(state.owner, state.viewers))
+            for (UUID id : state.viewers) {
+                Player viewer = Bukkit.getPlayer(id);
+                if (viewer != null) viewer.showEntity(plugin, state.owner);
+            }
         for (var entry : state.applied.entrySet()) {
             PotionEffect current = state.owner.getPotionEffect(entry.getKey());
             int expected = (int) Math.max(0, state.end - ServerCompat.tick());

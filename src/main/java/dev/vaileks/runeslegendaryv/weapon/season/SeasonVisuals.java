@@ -23,9 +23,6 @@ final class SeasonVisuals {
         void close();
     }
 
-    private static final Particle.DustOptions SHADOW =
-            new Particle.DustOptions(Color.fromRGB(70, 20, 110), 1.3f);
-
     private SeasonVisuals() {}
 
     static void charge(Player player, int count) {
@@ -35,33 +32,63 @@ final class SeasonVisuals {
         if (count > 0) at.getWorld().spawnParticle(Particle.END_ROD, at, 1, .1, .1, .1, .01);
     }
 
-    static Effect darkRing(Location at, double radius, int particles) {
-        Location center = at.clone().add(0, .15, 0);
+    static final org.bukkit.NamespacedKey BAT = new org.bukkit.NamespacedKey("legendaryweaponsvl", "night_visual_bat");
+
+    static boolean cosmetic(org.bukkit.entity.Entity entity) {
+        return entity != null && entity.getPersistentDataContainer().has(BAT);
+    }
+
+    static Effect bats(org.bukkit.plugin.java.JavaPlugin plugin, Player owner, int count, int duration) {
+        var world = owner.getWorld();
+        var bats = new ArrayList<org.bukkit.entity.Bat>();
+        try {
+            for (int i = 0; i < count; i++) {
+                double angle = Math.PI * 2 * i / Math.max(1, count);
+                Location start = owner.getEyeLocation().add(Math.cos(angle) * .7, .2, Math.sin(angle) * .7);
+                var bat = world.spawn(start, org.bukkit.entity.Bat.class, entity -> {
+                    entity.setPersistent(false);
+                    entity.setInvulnerable(true);
+                    entity.setSilent(true);
+                    entity.setCollidable(false);
+                    entity.setGravity(false);
+                    entity.setAI(false);
+                    entity.setAwake(true);
+                    entity.setCanPickupItems(false);
+                    entity.setLootTable(null);
+                    entity.getPersistentDataContainer().set(BAT,
+                            org.bukkit.persistence.PersistentDataType.BYTE, (byte) 1);
+                });
+                if (bat.isValid()) bats.add(bat);
+            }
+        } catch (RuntimeException error) {
+            bats.forEach(org.bukkit.entity.Entity::remove);
+            throw error;
+        }
         return new Effect() {
             int age;
-
+            boolean closed;
             public boolean update() {
-                if (++age > 20
-                        || !center.getWorld()
-                                .isChunkLoaded(center.getBlockX() >> 4, center.getBlockZ() >> 4))
-                    return false;
-                double r = radius * age / 20.;
-                for (int i = 0; i < particles; i++) {
-                    double angle = Math.PI * 2 * i / Math.max(1, particles);
-                    Location point =
-                            center.clone()
-                                    .add(
-                                            Math.cos(angle) * r,
-                                            Math.sin(angle * 3 + age * .2) * .18,
-                                            Math.sin(angle) * r);
-                    point.getWorld().spawnParticle(Particle.DUST, point, 1, 0, 0, 0, 0, SHADOW);
-                    if (i % 5 == 0)
-                        point.getWorld().spawnParticle(Particle.SMOKE, point, 1, 0, .1, 0, .01);
+                if (closed || ++age > duration || !owner.isOnline() || owner.isDead()
+                        || owner.getWorld() != world) { close(); return false; }
+                double progress = age / (double) duration;
+                for (int i = 0; i < bats.size(); i++) {
+                    var bat = bats.get(i);
+                    if (!bat.isValid()) continue;
+                    double angle = Math.PI * 2 * i / Math.max(1, bats.size()) + age * .22;
+                    double radius = .7 + progress * 1.7;
+                    Location at = owner.getEyeLocation().add(Math.cos(angle) * radius,
+                            progress * 1.2 + Math.sin(angle * 2) * .2, Math.sin(angle) * radius);
+                    if (!world.isChunkLoaded(at.getBlockX() >> 4, at.getBlockZ() >> 4)
+                            || !bat.teleport(at)) { close(); return false; }
                 }
                 return true;
             }
-
-            public void close() {}
+            public void close() {
+                if (closed) return;
+                closed = true;
+                bats.forEach(org.bukkit.entity.Entity::remove);
+                bats.clear();
+            }
         };
     }
 

@@ -61,6 +61,7 @@ public final class SeasonWeapons implements Listener {
     final List<GungnirFlight> flights = new ArrayList<>();
     final List<SeasonVisuals.Effect> effects = new ArrayList<>();
     final Map<UUID, BlindVeil> blindVeils = new HashMap<>();
+    final Map<UUID, NightShadow> shadows = new HashMap<>();
     final Map<UUID, Integer> freezeImmunity = new HashMap<>();
     private final Map<UUID, Integer> frozenUntil = new HashMap<>();
     private final Map<UUID, Integer> resurrected = new HashMap<>();
@@ -124,22 +125,28 @@ public final class SeasonWeapons implements Listener {
         if (config.isSet("blindness.duration-ticks")
                 && (config.getInt("blindness.duration-ticks") == 80
                         || config.getInt("blindness.duration-ticks") == 120)) {
-            config.set("blindness.duration-ticks", 160);
+            config.set("blindness.duration-ticks", 100);
             changed = true;
         }
         if ("bloodlegendary:blind_veil".equals(config.getString("visuals.blind-veil.model"))) {
             config.set("visuals.blind-veil.model", "runeslegendary:night_blackout");
             changed = true;
         }
-        if (config.isSet("passive.movement-speed-bonus")
-                && Math.abs(config.getDouble("passive.movement-speed-bonus") - .2) < .00001) {
-            config.set("passive.movement-speed-bonus", .15);
-            changed = true;
+        for (String path : List.of("passive.movement-speed-bonus",
+                "passive.darkness-speed-amplifier", "passive.darkness-threshold",
+                "passive.underground-darkness", "blindness.weakness-enabled",
+                "blindness.weakness-amplifier", "blindness.darkness-enabled",
+                "visuals.activation-sound", "visuals.activation-volume", "visuals.activation-pitch")) {
+            if (config.isSet(path)) { config.set(path, null); changed = true; }
         }
-        if (config.isSet("passive.darkness-threshold")
-                && config.getInt("passive.darkness-threshold") == 7) {
-            config.set("passive.darkness-threshold", 0);
-            changed = true;
+        if (config.isSet("attack-damage") && config.getDouble("attack-damage") == 10) {
+            config.set("attack-damage", 8); changed = true;
+        }
+        if (config.isSet("passive.night-damage") && config.getDouble("passive.night-damage") == 14) {
+            config.set("passive.night-damage", 8.5); changed = true;
+        }
+        if (config.isSet("blindness.duration-ticks") && config.getInt("blindness.duration-ticks") == 160) {
+            config.set("blindness.duration-ticks", 100); changed = true;
         }
         return changed;
     }
@@ -148,7 +155,6 @@ public final class SeasonWeapons implements Listener {
         if (instance == null) return;
         SeasonWeapons m = instance;
         if (m.ticker != null) m.ticker.cancel();
-        m.night.close();
         for (Charge charge : m.charges.values())
             if (charge.visual() != null) charge.visual().close();
         m.charges.clear();
@@ -158,6 +164,9 @@ public final class SeasonWeapons implements Listener {
         for (var effect : m.effects) effect.close();
         for (var veil : m.blindVeils.values()) veil.close();
         m.blindVeils.clear();
+        m.night.close();
+        for (var shadow : m.shadows.values()) shadow.close();
+        m.shadows.clear();
         for (Player player : Bukkit.getOnlinePlayers()) m.removeMovement(player);
         HandlerList.unregisterAll(m);
         HandlerList.unregisterAll(m.locks);
@@ -171,6 +180,7 @@ public final class SeasonWeapons implements Listener {
         flights.removeIf(flight -> !flight.update());
         effects.removeIf(effect -> !effect.update());
         blindVeils.values().removeIf(veil -> !veil.update());
+        shadows.values().removeIf(shadow -> !shadow.update());
         var ready = new ArrayList<Charge>();
         charges.values()
                 .removeIf(
@@ -220,7 +230,7 @@ public final class SeasonWeapons implements Listener {
                         && blade.config().getBoolean("passive.enabled", true)
                         && !player.isDead()
                         && player.getGameMode() != GameMode.SPECTATOR
-                        && NightCycle.dark(player.getEyeLocation(), blade)
+                        && NightCycle.night(player.getWorld())
                         && permitted(player);
         if (blade.isItem(held)) {
             blade.refresh(held, active);
@@ -232,8 +242,6 @@ public final class SeasonWeapons implements Listener {
         // Remove the previous transient bonus: movement now belongs to the held item.
         for (var old : List.copyOf(attribute.getModifiers()))
             if (old.getKey().equals(MOVEMENT)) attribute.removeModifier(old);
-        if (active) player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 8,
-                blade.integer("passive.darkness-speed-amplifier", 2, 0, 4), true, false, true));
     }
 
     private void removeMovement(Player player) {
@@ -264,6 +272,7 @@ public final class SeasonWeapons implements Listener {
     boolean enemy(Player player, Entity entity) {
         if (!(entity instanceof LivingEntity target)
                 || target == player
+                || SeasonVisuals.cosmetic(target)
                 || target.isDead()
                 || !target.isValid()
                 || target instanceof org.bukkit.entity.ArmorStand
@@ -345,14 +354,13 @@ public final class SeasonWeapons implements Listener {
                     player,
                     item,
                     blade.integer("night.cooldown-ticks", 12000, 1, 72000));
-            effects.add(
-                    SeasonVisuals.darkRing(
-                            player.getLocation(),
-                            5,
-                            blade.integer("visuals.particle-count", 40, 0, 100)));
+            effects.add(SeasonVisuals.bats(plugin, player,
+                    blade.integer("visuals.bats.count", 6, 0, 16),
+                    blade.integer("visuals.bats.duration-ticks", 30, 1, 80)));
             player.getWorld()
                     .playSound(player.getLocation(), Sound.ENTITY_WARDEN_HEARTBEAT, 1, .6f);
         } else {
+
             if (!blade.config().getBoolean("blindness.enabled", true)) {
                 throwNotice(player, "messages.season-disabled");
                 return;
@@ -373,23 +381,23 @@ public final class SeasonWeapons implements Listener {
                     player,
                     item,
                     blade.integer("blindness.cooldown-ticks", 600, 1, 72000));
-            effects.add(
-                    SeasonVisuals.darkRing(
-                            player.getLocation(),
-                            radius,
-                            blade.integer("visuals.particle-count", 40, 0, 100)));
-            player.getWorld()
-                    .playSound(player.getLocation(),
-                            blade.config().getString("visuals.activation-sound", "minecraft:block.fire.extinguish"),
-                            (float) blade.number("visuals.activation-volume", 1, 0, 4),
-                            (float) blade.number("visuals.activation-pitch", 1, .5, 2));
+            effects.add(SeasonVisuals.bats(plugin, player,
+                    blade.integer("visuals.bats.count", 6, 0, 16),
+                    blade.integer("visuals.bats.duration-ticks", 30, 1, 80)));
+            shadows.compute(player.getUniqueId(), (id, previous) -> {
+                if (previous != null) previous.close();
+                return new NightShadow(plugin, player, blade.integer("shadow.duration-ticks", 40, 1, 100), () -> tick);
+            });
         }
     }
 
     private void blind(LivingEntity target) {
-        int duration = BlindVeil.duration(blade);
+        int duration = BlindVeil.duration(blade, target.getWorld());
+        var currentBlindness = target.getPotionEffect(PotionEffectType.BLINDNESS);
+        if (currentBlindness != null && (currentBlindness.getAmplifier() > 0
+                || currentBlindness.isInfinite() || currentBlindness.getDuration() > duration)) return;
         PotionEffect effect =
-                new PotionEffect(PotionEffectType.BLINDNESS, duration, 0, true, true, true);
+                new PotionEffect(PotionEffectType.BLINDNESS, duration, 0, true, false, true);
         BlindAttempt attempt = new BlindAttempt(target, effect);
         BlindAttempt previous = pendingBlindness;
         pendingBlindness = attempt;
@@ -408,12 +416,10 @@ public final class SeasonWeapons implements Listener {
         if (!(target instanceof Player player)
                 || !blade.config().getBoolean("visuals.blind-veil.enabled", true)
                 || veilUnavailable) {
-            int hold = blade.integer("blindness.duration-ticks", 160, 1, 12000);
-            if (blade.config().getBoolean("blindness.weakness-enabled", true))
-                target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, hold,
-                        blade.integer("blindness.weakness-amplifier", 0, 0, 4), true, false, true));
-            if (blade.config().getBoolean("blindness.darkness-enabled", true))
-                target.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, hold, 0, true, false, true));
+            int transitions = blade.integer("visuals.blind-veil.close-ticks", 12, 0, 40)
+                    + blade.integer("visuals.blind-veil.open-ticks", 16, 0, 40);
+            target.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS,
+                    Math.max(1, duration - transitions), 0, true, false, true));
             return;
         }
         BlindVeil veil = blindVeils.get(player.getUniqueId());
@@ -439,6 +445,11 @@ public final class SeasonWeapons implements Listener {
                 && pendingBlindness.target.equals(event.getEntity().getUniqueId())
                 && pendingBlindness.effect.equals(event.getNewEffect()))
             pendingBlindness.outcome = event;
+    }
+
+    private void clearShadow(UUID owner) {
+        NightShadow shadow = shadows.remove(owner);
+        if (shadow != null) shadow.close();
     }
 
     private void clearVeil(UUID player) {
@@ -558,6 +569,34 @@ public final class SeasonWeapons implements Listener {
         return frozenUntil.getOrDefault(player.getUniqueId(), 0) > tick;
     }
 
+    @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
+    public void nightStrike(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
+        if (event.isCancelled()) return;
+        if (!(event.getDamager() instanceof Player player)
+                || !(event.getEntity() instanceof LivingEntity target)
+                || event.getCause() != org.bukkit.event.entity.EntityDamageEvent.DamageCause.ENTITY_ATTACK
+                || event.getFinalDamage() <= 0 || target.isDead() || frozen(player)
+                || !blade.isItem(player.getInventory().getItemInMainHand())
+                || !enemy(player, target)
+                || !blade.config().getBoolean("slowness.enabled", true)
+                || blade.config().getBoolean("slowness.night-only", true) && !NightCycle.night(player.getWorld())) return;
+        double chance = blade.number("slowness.chance", .30, 0, 1);
+        if (java.util.concurrent.ThreadLocalRandom.current().nextDouble() < chance)
+            target.addPotionEffect(new PotionEffect(PotionEffectType.SLOWNESS,
+                    blade.integer("slowness.duration-ticks", 40, 1, 1200),
+                    blade.integer("slowness.amplifier", 0, 0, 4), true, false, true));
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void cosmeticHit(org.bukkit.event.entity.ProjectileHitEvent event) {
+        if (SeasonVisuals.cosmetic(event.getHitEntity())) event.setCancelled(true);
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
+    public void cosmeticDamage(org.bukkit.event.entity.EntityDamageEvent event) {
+        if (SeasonVisuals.cosmetic(event.getEntity())) event.setCancelled(true);
+    }
+
     @EventHandler(priority = EventPriority.HIGHEST, ignoreCancelled = true)
     public void frozenAttack(org.bukkit.event.entity.EntityDamageByEntityEvent event) {
         if (event.getDamager() instanceof Player player && frozen(player)) event.setCancelled(true);
@@ -570,6 +609,7 @@ public final class SeasonWeapons implements Listener {
                         .getAttribute(dev.vaileks.runeslegendaryv.compat.Attributes.MOVEMENT_SPEED);
         if (movement != null) ServerCompat.removeModifier(movement, StormCharge.SLOW);
         returning.restore(event.getPlayer());
+        NightShadow.joined(event.getPlayer());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
@@ -585,6 +625,7 @@ public final class SeasonWeapons implements Listener {
         throwNotices.remove(event.getPlayer().getUniqueId());
         removeMovement(event.getPlayer());
         clearVeil(event.getPlayer().getUniqueId());
+        clearShadow(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -594,6 +635,7 @@ public final class SeasonWeapons implements Listener {
         returning.death(event);
         removeMovement(event.getEntity());
         clearVeil(event.getEntity().getUniqueId());
+        clearShadow(event.getEntity().getUniqueId());
     }
 
     @EventHandler
@@ -602,6 +644,7 @@ public final class SeasonWeapons implements Listener {
         frozenUntil.remove(event.getPlayer().getUniqueId());
         removeMovement(event.getPlayer());
         clearVeil(event.getPlayer().getUniqueId());
+        clearShadow(event.getPlayer().getUniqueId());
     }
 
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)

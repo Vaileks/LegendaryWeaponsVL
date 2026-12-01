@@ -204,9 +204,10 @@
         "Forged from a fragment of a moonless night, this blade awakens in darkness and shrouds its wielder in shadows."
       ],
       "lore-abilities": [
-        "In darkness, including unlit caves — increased damage and Speed III.",
-        "Right Click — close enemies’ eyes for 8 seconds: Weakness I, Blindness and Darkness.",
-        "Crouch + Right click — bring night to the server for 2 minutes."
+        "At night — +0.5 base damage and +30% movement speed.",
+        "Right Click — close nearby enemies’ eyes for 5 seconds by day or 8 at night. Applies Blindness and Darkness. The wielder gains Shadow Blade for 2 seconds.",
+        "Nighttime hit — 30% chance to apply Slowness I for 2 seconds.",
+        "Sneak + Right Click — turn the whole server to night for 2 minutes."
       ]
     },
     "Gungnir": {

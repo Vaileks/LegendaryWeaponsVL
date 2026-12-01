@@ -50,6 +50,11 @@ public final class Language {
         try {
             File selectedFile = new File(plugin.getDataFolder(), "lang/" + code + ".yml");
             selected.load(selectedFile);
+            String nightLore = "items.NightBlade.lore-abilities";
+            if (selected.getStringList(nightLore).equals(previousNightLore(code))) {
+                selected.set(nightLore, bundled(plugin, code).getStringList(nightLore));
+                selected.save(selectedFile);
+            }
             String previousReload =
                     code.equals("ru")
                             ? "&aRunesLegendaryV: настройки обновлены."
@@ -64,6 +69,16 @@ public final class Language {
         }
         selected.setDefaults(bundled(plugin, code));
         current = this;
+    }
+
+    private static java.util.List<String> previousNightLore(String language) {
+        return language.equals("ru") ? java.util.List.of(
+                "В темноте, в том числе в пещерах — больше урона и Скорость III.",
+                "ПКМ — закрыть врагам обзор на 8 секунд: Слабость I, Слепота и Тьма.",
+                "Приседание + ПКМ — установить ночь на всём сервере на 2 минуты.") : java.util.List.of(
+                "In darkness, including unlit caves — increased damage and Speed III.",
+                "Right Click — close enemies’ eyes for 8 seconds: Weakness I, Blindness and Darkness.",
+                "Crouch + Right click — bring night to the server for 2 minutes.");
     }
 
     private static YamlConfiguration bundled(RunesLegendaryV plugin, String code) {
@@ -98,6 +113,11 @@ public final class Language {
         ConfigurationSection section = defaults.getConfigurationSection("items." + key);
         if (section == null) return;
         boolean migrated = false;
+        if (key.equals("NightBlade") && (item.getStringList("lore-abilities").equals(previousNightLore("ru"))
+                || item.getStringList("lore-abilities").equals(previousNightLore("en")))) {
+            item.set("lore-abilities", null);
+            migrated = true;
+        }
         // Remove only known old defaults. Custom item text remains an explicit override.
         for (String path : section.getKeys(true)) {
             if (section.isConfigurationSection(path)) continue;

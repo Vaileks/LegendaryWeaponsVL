@@ -62,9 +62,10 @@ final class SeasonItem extends AbstractLegendaryWeapon {
 
     void refresh(ItemStack item, boolean dark) {
         if (!isItem(item)) return;
+        boolean nightBlade = key.equals("NightBlade");
         var meta = item.getItemMeta();
         double damage =
-                number(dark ? "passive.night-damage" : "attack-damage", dark ? 14 : 10, 1, 50);
+                number(dark ? "passive.night-damage" : "attack-damage", dark ? 8.5 : (nightBlade ? 8 : 10), 1, 50);
         double speed = number("attack-speed", 1.6, .1, 4);
         NamespacedKey model =
                 NamespacedKey.fromString(config.getString(dark ? "night-model" : "item_model", ""));
@@ -89,12 +90,14 @@ final class SeasonItem extends AbstractLegendaryWeapon {
                                                         && Math.abs(m.getAmount() - (speed - 4))
                                                                 < .0001);
         var movementKey = new NamespacedKey("legendaryweaponsvl", "night_blade_held_speed");
-        double movement = number("passive.movement-speed-bonus", .15, 0, 1);
-        boolean nightBlade = key.equals("NightBlade");
+        double movement = dark ? number("passive.night-movement-speed-bonus", .30, 0, 1) : 0;
         var movementModifiers = meta.getAttributeModifiers(Attributes.MOVEMENT_SPEED);
         if (nightBlade) same &= movementModifiers != null && movementModifiers.stream()
                 .anyMatch(m -> m.getKey().equals(movementKey)
                         && Math.abs(m.getAmount() - movement) < .0001);
+        var sharpness = Registry.ENCHANTMENT.get(NamespacedKey.minecraft("sharpness"));
+        int sharpnessLevel = integer("sharpness-level", 11, 0, 255);
+        if (nightBlade && sharpness != null) same &= meta.getEnchantLevel(sharpness) == sharpnessLevel;
         if (same && java.util.Objects.equals(model, ServerCompat.model(meta))) return;
         // Preserve the spear's native reach and use attributes.
         if (meta.getAttributeModifiers() == null)
@@ -116,6 +119,10 @@ final class SeasonItem extends AbstractLegendaryWeapon {
                         speed - 4,
                         AttributeModifier.Operation.ADD_NUMBER,
                         EquipmentSlotGroup.MAINHAND));
+        if (nightBlade && sharpness != null) {
+            if (sharpnessLevel > 0) meta.addEnchant(sharpness, sharpnessLevel, true);
+            else meta.removeEnchant(sharpness);
+        }
         if (nightBlade) {
             if (movementModifiers != null)
                 for (var modifier : java.util.List.copyOf(movementModifiers))
