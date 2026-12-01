@@ -60,6 +60,21 @@ public final class LocalizationAudit {
             }
         check(plugin.language().code().equals("ru"), "Russian default preserved");
         check(Language.text("tooltip.mainhand").contains("руке"), "Russian tooltip labels");
+        var readyFormatter = Feedback.class.getDeclaredMethod("readyMessage",
+                net.kyori.adventure.text.Component.class, boolean.class);
+        readyFormatter.setAccessible(true);
+        var readyName = net.kyori.adventure.text.Component.text("Гунгнир",
+                net.kyori.adventure.text.format.NamedTextColor.BLACK);
+        var readyRu = (net.kyori.adventure.text.Component) readyFormatter.invoke(null, readyName, false);
+        check(plain(readyRu).equals("Способность легендарного оружия Гунгнир готова к использованию"),
+                "Russian ready notification matches reference wording");
+        check(ServerCompat.legacy(readyRu).contains("§6Гунгнир"), "ready weapon name is gold");
+        var epicClassifier = Feedback.class.getDeclaredMethod("epic", ItemStack.class);
+        epicClassifier.setAccessible(true);
+        check((Boolean) epicClassifier.invoke(null, plugin.weapons().get("FlamingCrossbow").getItem()),
+                "epic classification follows item configuration");
+        check(!(Boolean) epicClassifier.invoke(null, plugin.weapons().get("GambleSword").getItem()),
+                "lucky sword remains legendary");
         var world = Bukkit.getWorlds().getFirst();
         var avatar = new StandaloneSmoke.Avatar(world.getSpawnLocation().clone().add(0, 5, 0));
         var glove = plugin.gauntlet().getItem();
@@ -97,8 +112,13 @@ public final class LocalizationAudit {
                 "rlv",
                 new String[] {"reload"});
         check(plugin.language().code().equals("en"), "English selected on actual reload");
+        check(plain((net.kyori.adventure.text.Component) readyFormatter.invoke(null,
+                net.kyori.adventure.text.Component.text("Flaming Crossbow"), true))
+                .equals("The ability of the epic weapon Flaming Crossbow is ready to use"),
+                "English epic ready notification is translated");
+
         check(
-                Language.text("messages.ready").equals("&aAbility ready: "),
+                Language.text("messages.ready").equals("&aThe ability of the {rarity} weapon &6{item}&a is ready to use"),
                 "missing key uses bundled English");
         check(
                 plugin.itemConfig("mechzhizni").getString("name").equals("&6Sword of Life"),

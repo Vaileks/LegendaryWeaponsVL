@@ -61,6 +61,12 @@ public final class Language {
                 selected.set(nightLore, updatedNightLore);
                 selected.save(selectedFile);
             }
+            String previousReady = code.equals("ru")
+                    ? "&aСпособность готова к использованию: " : "&aAbility ready: ";
+            if (previousReady.equals(selected.getString("messages.ready"))) {
+                selected.set("messages.ready", bundled(plugin, code).getString("messages.ready"));
+                selected.save(selectedFile);
+            }
             String previousReload =
                     code.equals("ru")
                             ? "&aRunesLegendaryV: настройки обновлены."

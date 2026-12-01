@@ -13,15 +13,34 @@ import org.bukkit.inventory.ItemStack;
 
 import java.util.HashMap;
 import java.util.Map;
-import java.util.Timer;
 import java.util.UUID;
 import java.util.function.LongSupplier;
 
 public final class Feedback {
-    private record Timer(UUID owner, Component name, LongSupplier left, long until) {}
+    private record Timer(UUID owner, Component name, boolean epic, LongSupplier left, long until) {}
 
     private static final Map<String, Timer> active = new HashMap<>();
     private static final Map<UUID, Long> waits = new HashMap<>(), readies = new HashMap<>();
+
+    private static boolean epic(ItemStack item) {
+        if (item == null || !item.hasItemMeta()) return false;
+        String type = item.getItemMeta().getPersistentDataContainer().get(
+                dev.vaileks.runeslegendaryv.weapon.AbstractLegendaryWeapon.TYPE,
+                org.bukkit.persistence.PersistentDataType.STRING);
+        var config = type == null ? null : RunesLegendaryV.instance().itemConfig(type);
+        return config != null && config.getString("rarity", "legendary").equalsIgnoreCase("epic");
+    }
+
+    private static Component readyMessage(Component name, boolean epic) {
+        String label = org.bukkit.ChatColor.stripColor(ServerCompat.legacy(name));
+        if (label == null || label.isBlank() || label.equals("Способность") || label.equals("Ability"))
+            return Language.component("messages.ready-generic");
+        var weapon = Component.text(label, net.kyori.adventure.text.format.NamedTextColor.GOLD);
+        String rarity = Language.text(epic ? "messages.weapon-epic" : "messages.weapon-legendary");
+        Component template = Language.component("messages.ready", "rarity", rarity);
+        if (!Language.text("messages.ready").contains("{item}")) return template.append(weapon);
+        return template.replaceText(builder -> builder.matchLiteral("{item}").replacement(weapon));
+    }
 
     public static void waiting(Player player, long millis) {
         if (player == null || millis <= 0) return;
@@ -74,6 +93,7 @@ public final class Feedback {
                 new Timer(
                         player.getUniqueId(),
                         name == null ? Language.component("messages.ability") : name,
+                        epic(item),
                         left,
                         until);
         active.put(id, timer);
@@ -102,7 +122,7 @@ public final class Feedback {
                             readies.put(timer.owner, now);
                             ServerCompat.sendMessage(
                                     player,
-                                    Language.component("messages.ready").append(timer.name));
+                                    readyMessage(timer.name, timer.epic));
                             player.playSound(player, Sound.BLOCK_NOTE_BLOCK_PLING, .6f, 1.2f);
                         },
                         Math.max(1, (millis + 49) / 50));

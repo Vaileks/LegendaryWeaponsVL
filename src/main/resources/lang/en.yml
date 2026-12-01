@@ -10,7 +10,7 @@
     "reset": "&aCooldowns reset.",
     "usage": "/{command} [menu|give <player> <item> [amount]|reload|resetcd <player>]",
     "cooldown": "&cAbility on cooldown ({time})",
-    "ready": "&aAbility ready: ",
+    "ready": "&aThe ability of the {rarity} weapon &6{item}&a is ready to use",
     "ability": "Ability",
     "judge-death": "{victim} fell to {killer}'s Judge Sword",
     "artemis-grief-on": "&aArea effects enabled.",
@@ -21,7 +21,10 @@
     "gungnir-region": "&cYou cannot use Gungnir here.",
     "gungnir-pending": "&cWait for Gungnir to return. Free an inventory slot.",
     "gungnir-charging": "&cGungnir is still charging.",
-    "season-disabled": "&cThis ability is disabled in the server settings."
+    "season-disabled": "&cThis ability is disabled in the server settings.",
+    "ready-generic": "&aAbility ready to use",
+    "weapon-legendary": "legendary",
+    "weapon-epic": "epic"
   },
   "menu": {
     "title": "Legendary & Epic Items"
