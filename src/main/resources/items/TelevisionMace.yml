@@ -21,5 +21,6 @@
     "catch-reach": 3,
     "dust-color": "#132d85",
     "dust-size": 0.65
-  }
+  },
+  "tooltip-style": "legendaryweaponsvl:television"
 }

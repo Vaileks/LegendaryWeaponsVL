@@ -64,3 +64,6 @@ totem_remove:
   sound: minecraft:block.respawn_anchor.deplete
   sound_volume: 1.0
   sound_pitch: 1.0
+
+# Resource-pack tooltip background and frame.
+tooltip-style: legendaryweaponsvl:gauntlet

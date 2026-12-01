@@ -107,5 +107,6 @@
   "light_mace": {
     "forward": 0.6,
     "upward": 1.75
-  }
+  },
+  "tooltip-style": "legendaryweaponsvl:lucky"
 }

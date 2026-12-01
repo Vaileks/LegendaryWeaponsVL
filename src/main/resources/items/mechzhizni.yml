@@ -38,3 +38,6 @@ hit:
   offset: 0.3
   speed: 0.05
   y_offset: 1.0
+
+# Resource-pack tooltip background and frame.
+tooltip-style: legendaryweaponsvl:nature

@@ -11,5 +11,6 @@
     "protection": 4,
     "unbreaking": 3,
     "thorns": 3
-  }
+  },
+  "tooltip-style": "legendaryweaponsvl:shield"
 }

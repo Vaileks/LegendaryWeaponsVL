@@ -1,0 +1,95 @@
+# Gungnir. Reload with /lwv reload after editing.
+# Times are server ticks: 20 ticks = 1 second at 20 TPS.
+# Distances are blocks; speeds are blocks per tick. Damage is before armor.
+# Names, descriptions and messages are in lang/ru.yml and lang/en.yml.
+# A trident is used automatically if the server has no NETHERITE_SPEAR material.
+material: NETHERITE_SPEAR
+item_model: bloodlegendary:tools/gungnir/default/gungnir
+flight-model: bloodlegendary:tools/gungnir_shot/default/gungnir_shot
+attack-damage: 12.0
+attack-speed: 1.05
+# Native Lunge requires Minecraft 1.21.11+ (level 1..3).
+lunge-level: 3
+tooltip-style: legendaryweaponsvl:frost
+
+# F: homing throw. Both throw modes share one cooldown, spent at activation.
+homing:
+  enabled: true
+  cooldown-ticks: 500
+  damage: 14.0
+  speed: 1.8
+  range: 48.0
+  # Initial lock search distance and half-angle of the aiming cone, in degrees.
+  target-range: 32.0
+  target-angle: 35.0
+  # Higher values make the spear turn more sharply (0..15 degrees per tick).
+  turn-degrees-per-tick: 6.0
+  freeze-ticks: 40
+
+# Crouch + F: straight throw, followed by an area blast and optional ice wave.
+charged:
+  enabled: true
+  cooldown-ticks: 900
+  charge-ticks: 20
+  damage: 18.0
+  speed: 3.2
+  range: 64.0
+  # Blast radius. Walls block hits; direct hits receive the full damage.
+  radius: 4.0
+  # Fraction of damage/freeze remaining at the outer edge of the blast (0.1..1).
+  edge-damage-multiplier: 0.5
+  freeze-ticks: 60
+  # Shared target budget for the blast and wave. Each victim takes one hit.
+  max-targets: 8
+
+return:
+  # Harmless return speed. The original item is saved until it can be restored.
+  speed: 2.8
+freeze:
+  # Additional immunity to another freeze after the current freeze ends.
+  # Damage remains possible during this immunity.
+  immunity-ticks: 100
+
+visuals:
+  # Display scale for the normal throw; charged scale is set under storm.
+  flight-scale: 1.25
+  # Decorative ice shards around frozen mobs. Players receive a full ice shell.
+  ice-shards: 6
+  # Snow particles emitted during preparation and outbound flight (0..80).
+  particle-count: 12
+
+storm:
+  # false keeps the original charged blast but disables the storm models/wave.
+  enabled: true
+  # Releasing crouch during preparation launches a normal throw.
+  # Requires homing.enabled; otherwise the charged preparation continues.
+  release-early: true
+  # Owner's temporary movement reduction: 0.30 = -30% (0..0.8).
+  charge-slowdown: 0.3
+  flight-scale: 1.65
+  # Model counts are bounded to avoid uncontrolled entity spawning.
+  charge-rings: 2       # 0..4
+  charge-shards: 4      # 0..8
+  flight-shards: 3      # 0..8
+  ring-scale: 1.0       # Multiplier for the animated charge rings.
+  shard-scale: 0.35
+  # Wave length is approximately (steps - 1) * spacing.
+  # The wave follows solid ground and stops at walls, gaps and unloaded chunks.
+  wave-steps: 8         # 1..16
+  wave-interval-ticks: 2
+  wave-spacing: 1.25
+  wave-radius: 1.7
+  # Wave damage = charged.damage * this value, only against new victims.
+  wave-damage-multiplier: 0.4
+  # Upward velocity applied on an accepted wave hit (0..0.6).
+  wave-lift: 0.35
+  # Individual crests grow, linger and sink without changing world blocks.
+  crest-lifetime-ticks: 32
+  crest-scale: 1.1
+  # Potion amplifier: 0 = Slowness I, 1 = Slowness II, etc. (0..3).
+  slow-amplifier: 1
+  # Item model keys must resolve in the server resource pack.
+  models:
+    storm_ring: runeslegendary:storm_ring
+    ice_crest: runeslegendary:ice_crest
+    ice_shard: runeslegendary:ice_shard

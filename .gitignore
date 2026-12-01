@@ -3,3 +3,5 @@ build/
 *.log
 test-cp.txt
 .DS_Store
+
+dist/

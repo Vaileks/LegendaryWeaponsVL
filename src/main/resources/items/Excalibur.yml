@@ -10,5 +10,6 @@
   "duration_ticks": 500,
   "hit_interval_ticks": 10,
   "blocked_hits": 6,
-  "min_damage": 1.5
+  "min_damage": 1.5,
+  "tooltip-style": "legendaryweaponsvl:excalibur"
 }

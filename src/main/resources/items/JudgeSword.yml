@@ -14,3 +14,6 @@ attackSpeed: 1.6
 auraPeriodTicks: 5
 killSoundVolume: 3.0
 killSoundPitch: 1
+
+# Resource-pack tooltip background and frame.
+tooltip-style: legendaryweaponsvl:judgement

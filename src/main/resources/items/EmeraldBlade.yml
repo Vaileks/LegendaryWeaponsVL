@@ -7,5 +7,6 @@
   "material_per_sharpness": 64,
   "rows": 2,
   "max_sharpness": 18,
-  "full_by_default": false
+  "full_by_default": false,
+  "tooltip-style": "legendaryweaponsvl:emerald"
 }

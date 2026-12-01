@@ -1,6 +1,6 @@
 # LegendaryWeaponsVL
 
-Standalone legendary-weapons plugin by Vaileks. Includes eleven legendary items and four epic items. Java 21+ is required; other plugins are not required.
+Standalone legendary-weapons plugin by Vaileks. Includes thirteen legendary items and four epic items. Java 21+ is required; other plugins are not required.
 
 Custom models, animated vines, tooltip styles and sounds require the compatible server resource pack, distributed through the Discord link below. The resource pack is not bundled in the JAR.
 
@@ -126,3 +126,20 @@ Fully charged gauntlet and Lucky Sword attacks use attack strength captured befo
 Stored gauntlet totems accept the native resurrection callback at zero health. The Lucky Sword frost outcome follows the original FrostSword rules: every landed hit may add 55 ticks of remaining cold with a 10-tick throttle; cold decays between hits, progresses through the 40/230/350 thresholds, and ends in a 100-tick stun with ice displays. Frost no longer requires a fully charged melee attack. These values are configurable under `frost`.
 
 `tests/NativeCombatAudit.java` creates server-side native players and exercises real melee, shield blocking and the zero-health resurrection path in addition to the isolated mechanics tests. It checks partial-strength frost hits, stun movement and teleport restrictions, cleanup and post-totem protection. Test helpers are never bundled in the plugin.
+
+
+## Night Blade and Gungnir
+
+Night Blade gains damage and movement speed in darkness. Right click blinds nearby enemies with a private animated veil. Crouch + right click brings night to normal worlds for two minutes, then restores their previous time progression.
+
+Gungnir uses F for a homing throw and crouch + F for a charged Storm Spear. The charged impact freezes nearby enemies and sends a sequence of ice crests along the ground. Crests damage each new target once, lift enemies and briefly slow those crossing the ice strip. The original spear leaves the hand during flight and returns with all metadata intact; full inventories, death, reconnects and reloads preserve its recovery record. Both modes share a cooldown. Releasing crouch during preparation launches a normal throw.
+
+Gungnir uses the native netherite spear and Lunge III on Minecraft 1.21.11+. Earlier releases use a trident; the custom throw and freeze mechanics remain available, while vanilla Lunge requires a version that provides it.
+
+Item configurations: `items/NightBlade.yml` and `items/Gungnir.yml`. RU/EN descriptions and messages are in `lang/`. The command and menu registry include both weapons. Each ability can be disabled independently. The item files document units, targeting, cooldowns, damage, freeze immunity, wave limits, model scales and recovery behavior; reload with `/lwv reload`.
+
+All 17 item tooltips use palettes matched to their weapon: Night Blade has a near-black background with a cold slate frame; Gungnir has a deep blue background with an icy cyan frame. Build the resource-pack overlay with `python3 tools/export_resourcepack.py` and merge `assets` from `dist/LegendaryWeaponsVL-RP.zip` into the compatible server resource pack. Existing weapon models and sounds still require that pack. The JAR does not download or force a resource pack.
+
+Native season-weapon checks: `JAVA_HOME=<JDK> python3 tests/run_season_server_test.py`. Prepare a disposable Paper 1.21.11 server in `build/season-server`, bound to localhost, with accepted EULA and no production data. Test helpers are injected only into the test copy of the plugin.
+
+Release 2.1 passes 576 native season-weapon checks and 973 existing-item, combat, compatibility and localization checks on Paper 1.21.11. Configuration tests cover independent ability switches, disabled abilities retaining their cooldowns, configurable model counts and cleanup. Armor tests compare Gungnir damage directly with native damage under the same equipment.

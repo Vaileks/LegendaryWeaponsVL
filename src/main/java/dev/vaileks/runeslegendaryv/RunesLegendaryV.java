@@ -173,7 +173,7 @@ public final class RunesLegendaryV extends JavaPlugin implements Listener, TabEx
         getCommand("legendaryweaponsvl").setTabCompleter(this);
         getLogger()
                 .info(
-                        "Eleven legendary and four epic items loaded. No external plugin"
+                        "Thirteen legendary and four epic items loaded. No external plugin"
                                 + " dependencies.");
     }
 
@@ -221,7 +221,9 @@ public final class RunesLegendaryV extends JavaPlugin implements Listener, TabEx
                         "GlitchMace",
                         "MidasSword",
                         "EmeraldBlade",
-                        "Excalibur")) {
+                        "Excalibur",
+                        "NightBlade",
+                        "Gungnir")) {
             String path = "items/" + key + ".yml";
             File file = new File(getDataFolder(), path);
             if (!file.exists()) saveResource(path, false);
@@ -287,6 +289,9 @@ public final class RunesLegendaryV extends JavaPlugin implements Listener, TabEx
                         midas,
                         emerald,
                         excalibur)) weapons.put(weapon.getName(), weapon);
+        var seasonal =
+                dev.vaileks.runeslegendaryv.weapon.season.SeasonWeapons.enable(this, context);
+        for (var weapon : seasonal.items()) weapons.put(weapon.getName(), weapon);
         for (Listener listener :
                 List.of(
                         this,
@@ -321,6 +326,7 @@ public final class RunesLegendaryV extends JavaPlugin implements Listener, TabEx
     }
 
     private void stop() {
+        dev.vaileks.runeslegendaryv.weapon.season.SeasonWeapons.disable();
         for (Player player : Bukkit.getOnlinePlayers())
             if (player.getOpenInventory().getTopInventory().getHolder()
                             instanceof dev.vaileks.runeslegendaryv.menu.TotemMenu

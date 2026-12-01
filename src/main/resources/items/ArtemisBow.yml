@@ -15,5 +15,6 @@
   "homing_range": 8,
   "fire_ring_radius": 2,
   "break_blocks": true,
-  "grief_enabled": true
+  "grief_enabled": true,
+  "tooltip-style": "legendaryweaponsvl:artemis"
 }

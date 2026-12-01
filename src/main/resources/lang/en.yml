@@ -15,7 +15,13 @@
     "judge-death": "{victim} fell to {killer}'s Judge Sword",
     "artemis-grief-on": "&aArea effects enabled.",
     "artemis-grief-off": "&aArea effects disabled.",
-    "mace-no-curse": "Curse removed."
+    "mace-no-curse": "Curse removed.",
+    "gungnir-full": "&6Gungnir returned, but your inventory is full. Free one slot.",
+    "gungnir-blocked": "&cGungnir cannot be thrown right now.",
+    "gungnir-region": "&cYou cannot use Gungnir here.",
+    "gungnir-pending": "&cWait for Gungnir to return. Free an inventory slot.",
+    "gungnir-charging": "&cGungnir is still charging.",
+    "season-disabled": "&cThis ability is disabled in the server settings."
   },
   "menu": {
     "title": "Legendary & Epic Items"
@@ -189,6 +195,28 @@
       ],
       "lore-abilities": [
         "Right-click — activate protection against incoming attacks."
+      ]
+    },
+    "NightBlade": {
+      "name": "&6Night Blade",
+      "lore-description": [
+        "Forged from a fragment of a moonless night, this blade awakens in darkness and shrouds its wielder in shadows."
+      ],
+      "lore-abilities": [
+        "In darkness — increased damage and movement speed.",
+        "Right click — blind nearby enemies.",
+        "Crouch + Right click — bring night to the server for 2 minutes."
+      ]
+    },
+    "Gungnir": {
+      "name": "&6Gungnir",
+      "lore-description": [
+        "The northern lord's spear. Its frozen tip seeks enemies in flight and binds them in ice."
+      ],
+      "lore-abilities": [
+        "F — throw a homing spear and freeze the target.",
+        "Crouch + F — charge a Storm Spear: an icy blast and an advancing wave of ice crests.",
+        "Release crouch early — a normal throw. The spear returns to its owner."
       ]
     }
   },

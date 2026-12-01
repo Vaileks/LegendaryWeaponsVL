@@ -9,5 +9,6 @@
   "max_sharpness": 26,
   "mob_gold_nuggets": 8,
   "player_gold_nuggets": 27,
-  "player_gold_ingots": 6
+  "player_gold_ingots": 6,
+  "tooltip-style": "legendaryweaponsvl:midas"
 }

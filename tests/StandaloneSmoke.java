@@ -514,7 +514,7 @@ public final class StandaloneSmoke extends JavaPlugin {
         check(
                 Bukkit.getPluginManager().getPlugins().length == 2,
                 "only standalone and test helper installed");
-        check(plugin.weapons().size() == 15, "eleven legendary and four epic items");
+        check(plugin.weapons().size() == 17, "thirteen legendary and four epic items");
         check(plugin.getName().equals("LegendaryWeaponsVL"), "renamed plugin metadata");
         check(
                 new Keys(plugin).totemCount().toString().equals("runeslegendaryv:totem_count"),

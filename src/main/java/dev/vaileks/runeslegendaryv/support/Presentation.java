@@ -48,11 +48,34 @@ public final class Presentation {
         lore.add(1, Component.empty());
         ServerCompat.lore(meta, lore);
         String palette =
-                key.equals("mechzhizni") ? "earth" : key.equals("JudgeSword") ? "gold" : "shard";
+                switch (key) {
+                    case "mechzhizni" -> "nature";
+                    case "JudgeSword" -> "judgement";
+                    case "relsatron" -> "railgun";
+                    case "perchatkastoikosti" -> "gauntlet";
+                    case "GambleSword" -> "lucky";
+                    case "FlamingCrossbow" -> "flame";
+                    case "NetheriteShield" -> "shield";
+                    case "DragonKatana" -> "dragon";
+                    case "ReaperScythe" -> "reaper";
+                    case "ArtemisBow" -> "artemis";
+                    case "TelevisionMace" -> "television";
+                    case "GlitchMace" -> "glitch";
+                    case "MidasSword" -> "midas";
+                    case "EmeraldBlade" -> "emerald";
+                    case "Excalibur" -> "excalibur";
+                    case "NightBlade" -> "night";
+                    case "Gungnir" -> "frost";
+                    default -> "judgement";
+                };
+        String configured = config.getString("tooltip-style", "");
+        // Replace previous built-in defaults while preserving administrator-defined styles.
+        if (configured.isBlank()
+                || java.util.Set.of("minecraft:earth", "minecraft:gold", "minecraft:shard")
+                        .contains(configured)) configured = "legendaryweaponsvl:" + palette;
+        NamespacedKey style = NamespacedKey.fromString(configured);
         ServerCompat.tooltip(
-                meta,
-                NamespacedKey.fromString(
-                        config.getString("tooltip-style", "minecraft:" + palette)));
+                meta, style == null ? new NamespacedKey("legendaryweaponsvl", palette) : style);
         meta.addItemFlags(
                 ItemFlag.HIDE_ATTRIBUTES, ItemFlag.HIDE_ENCHANTS, ItemFlag.HIDE_UNBREAKABLE);
         item.setItemMeta(meta);

@@ -31,7 +31,7 @@ public final class ExpansionAudit {
     }
 
     static void run(RunesLegendaryV plugin) throws Exception {
-        check(plugin.weapons().size() == 15, "fifteen independently identified items");
+        check(plugin.weapons().size() == 17, "seventeen independently identified items");
         Set<String> epics =
                 Set.of("FlamingCrossbow", "NetheriteShield", "TelevisionMace", "GlitchMace");
         for (var entry : plugin.weapons().entrySet()) {

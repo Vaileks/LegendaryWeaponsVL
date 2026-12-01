@@ -79,3 +79,6 @@ sounds:
     key: bloodstone:rail_gun.headshot
     volume: 1.0
     pitch: 1.0
+
+# Resource-pack tooltip background and frame.
+tooltip-style: legendaryweaponsvl:railgun

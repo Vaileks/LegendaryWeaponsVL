@@ -10,5 +10,6 @@
   },
   "cooldown_ticks": 340,
   "max_usages": 1,
-  "teleport_distance": 14
+  "teleport_distance": 14,
+  "tooltip-style": "legendaryweaponsvl:dragon"
 }

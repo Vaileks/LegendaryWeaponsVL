@@ -1,0 +1,51 @@
+# Night Blade. Reload with /lwv reload after editing.
+# Durations/cooldowns use server ticks: 20 ticks = 1 second at 20 TPS.
+# Names, descriptions and messages are in lang/ru.yml and lang/en.yml.
+material: NETHERITE_SWORD
+item_model: bloodlegendary:tools/night_blade/default/night_blade_day
+night-model: bloodlegendary:tools/night_blade/default/night_blade
+# Total attack damage before armor; total attack speed, not an attribute offset.
+attack-damage: 10.0
+attack-speed: 1.6
+# Requires the matching sprites in the resource pack.
+tooltip-style: legendaryweaponsvl:night
+
+passive:
+  enabled: true
+  # Total damage in darkness. No additional damage-over-time effect.
+  night-damage: 14.0
+  # Relative movement-speed bonus: 0.20 = +20%.
+  movement-speed-bonus: 0.20
+  # Maximum block light (0..15). Bright light suppresses the bonus.
+  darkness-threshold: 7
+  # Also allow low skylight underground, rather than only nighttime.
+  underground-darkness: true
+
+blindness:
+  enabled: true
+  cooldown-ticks: 600
+  # Visible enemies within this distance, in blocks (1..16).
+  radius: 6.0
+  duration-ticks: 80
+  # Cost submitted to compatible shield protection before applying blindness.
+  shield-cost: 4.0
+
+night:
+  enabled: true
+  # Only normal worlds are affected. Nether/End time remains unchanged.
+  duration-ticks: 2400
+  # Personal cooldown and separate shared server cooldown.
+  cooldown-ticks: 12000
+  server-cooldown-ticks: 12000
+  # Time of day applied to affected worlds (13000..20000).
+  start-time: 14000
+
+visuals:
+  # Particles used by the expanding activation ring (0 disables them).
+  particle-count: 40
+  blind-veil:
+    # Disable only the visual veil while keeping the blindness potion effect.
+    enabled: true
+    model: bloodlegendary:blind_veil
+    # Distance from the victim's eye to each private veil panel (0.8..2 blocks).
+    distance: 1.25

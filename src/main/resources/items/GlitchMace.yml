@@ -19,5 +19,6 @@
     "border-max-inset": 24,
     "attempts": 16,
     "allow-new-chunks": true
-  }
+  },
+  "tooltip-style": "legendaryweaponsvl:glitch"
 }
