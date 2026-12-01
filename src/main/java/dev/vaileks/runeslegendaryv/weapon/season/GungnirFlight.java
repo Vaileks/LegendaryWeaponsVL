@@ -40,7 +40,7 @@ final class GungnirFlight {
     private final int freeze;
     private Location position;
     private Vector direction;
-    private LivingEntity target;
+    private Player target;
     private double distance;
     private int age;
     private boolean closed;
@@ -103,15 +103,16 @@ final class GungnirFlight {
         owner.getWorld().playSound(position, Sound.ITEM_TRIDENT_THROW, 1, charged ? .65f : 1.2f);
     }
 
-    static LivingEntity findTarget(SeasonWeapons module, Player owner) {
+    static Player findTarget(SeasonWeapons module, Player owner) {
         double radius = module.spear.number("homing.target-range", 32, 4, 64);
         double cone =
                 Math.cos(Math.toRadians(module.spear.number("homing.target-angle", 35, 1, 70)));
         Location eye = owner.getEyeLocation();
         Vector forward = eye.getDirection();
         return owner.getWorld().getNearbyEntities(eye, radius, radius, radius).stream()
+                .filter(Player.class::isInstance)
+                .map(Player.class::cast)
                 .filter(entity -> module.enemy(owner, entity))
-                .map(entity -> (LivingEntity) entity)
                 .filter(entity -> entity.getEyeLocation().distanceSquared(eye) <= radius * radius)
                 .filter(owner::hasLineOfSight)
                 .filter(

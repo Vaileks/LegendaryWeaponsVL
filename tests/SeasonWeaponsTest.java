@@ -226,6 +226,27 @@ public final class SeasonWeaponsTest {
             check(world.getTime() == 14000, "global night starts");
         }
         if (age == 8) {
+            var mob = world.spawn(origin.clone().add(0, 0, 2), Zombie.class, zombie -> zombie.setAI(false));
+            var bat = world.spawn(owner.player.getEyeLocation().add(0, -.2, 1.5), Bat.class,
+                    entity -> entity.setAI(false));
+            GameMode previousMode = target.player.getGameMode();
+            try {
+                check(module.enemy(owner.player, mob) && module.enemy(owner.player, bat),
+                        "ordinary mobs remain valid direct-hit targets");
+                check(GungnirFlight.findTarget(module, owner.player) == target.player,
+                        "homing chooses a player even when a mob and bat are closer");
+                target.player.setGameMode(GameMode.CREATIVE);
+                check(GungnirFlight.findTarget(module, owner.player) == null,
+                        "homing ignores mobs and creative players when no valid player remains");
+                target.player.setGameMode(GameMode.SPECTATOR);
+                check(GungnirFlight.findTarget(module, owner.player) == null,
+                        "homing ignores spectators and never falls back to wildlife");
+            } finally {
+                target.player.setGameMode(previousMode);
+                mob.remove();
+                bat.remove();
+            }
+
             var meta = owner.player.getInventory().getItemInMainHand().getItemMeta();
             check(meta.getItemModel().asString().endsWith("night_blade"), "night model selected");
             check(
