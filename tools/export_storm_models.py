@@ -77,6 +77,22 @@ font.parent.mkdir(parents=True, exist_ok=True)
 font.write_text(json.dumps({'providers': [{'type': 'bitmap',
     'file': 'runeslegendary:effect/night_blackout.png', 'height': 4096,
     'ascent': 2048, 'chars': ['\U000F0001']} ]}) + '\n')
+# Camera overlays stretch to the viewport, so eyelids close at the same speed at any GUI scale.
+import math
+for frame in range(25):
+    width, height = 512, 256
+    rows = bytearray()
+    for y in range(height):
+        rows.append(0)
+        for x in range(width):
+            curve = math.sqrt(max(0, 1 - abs(2 * (x + .5) / width - 1) ** 4))
+            half = (1 - frame / 24) * .5 * curve
+            coverage = max(0, min(1, (abs((y + .5) / height - .5) - half) * height + .5))
+            alpha = 0 if frame == 0 else 255 if frame == 24 else round(coverage * 255)
+            rows.extend((0, 0, 0, alpha))
+    image = (b'\x89PNG\r\n\x1a\n' + png_chunk(b'IHDR', struct.pack('>2I5B', width, height, 8, 6, 0, 0, 0))
+             + png_chunk(b'IDAT', zlib.compress(rows)) + png_chunk(b'IEND', b''))
+    (ASSETS / 'textures/effect' / f'eye_{frame:02d}.png').write_bytes(image)
 output = ROOT / 'dist/Gungnir-Storm-RP.zip'
 with zipfile.ZipFile(output, 'w', zipfile.ZIP_DEFLATED) as archive:
     archive.writestr('README.txt',

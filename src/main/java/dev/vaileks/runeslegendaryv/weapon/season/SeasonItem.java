@@ -88,6 +88,13 @@ final class SeasonItem extends AbstractLegendaryWeapon {
                                                 m.getKey().equals(speedKey)
                                                         && Math.abs(m.getAmount() - (speed - 4))
                                                                 < .0001);
+        var movementKey = new NamespacedKey("legendaryweaponsvl", "night_blade_held_speed");
+        double movement = number("passive.movement-speed-bonus", .15, 0, 1);
+        boolean nightBlade = key.equals("NightBlade");
+        var movementModifiers = meta.getAttributeModifiers(Attributes.MOVEMENT_SPEED);
+        if (nightBlade) same &= movementModifiers != null && movementModifiers.stream()
+                .anyMatch(m -> m.getKey().equals(movementKey)
+                        && Math.abs(m.getAmount() - movement) < .0001);
         if (same && java.util.Objects.equals(model, ServerCompat.model(meta))) return;
         // Preserve the spear's native reach and use attributes.
         if (meta.getAttributeModifiers() == null)
@@ -109,6 +116,14 @@ final class SeasonItem extends AbstractLegendaryWeapon {
                         speed - 4,
                         AttributeModifier.Operation.ADD_NUMBER,
                         EquipmentSlotGroup.MAINHAND));
+        if (nightBlade) {
+            if (movementModifiers != null)
+                for (var modifier : java.util.List.copyOf(movementModifiers))
+                    if (modifier.getKey().equals(movementKey))
+                        meta.removeAttributeModifier(Attributes.MOVEMENT_SPEED, modifier);
+            meta.addAttributeModifier(Attributes.MOVEMENT_SPEED, new AttributeModifier(movementKey, movement,
+                    AttributeModifier.Operation.MULTIPLY_SCALAR_1, EquipmentSlotGroup.MAINHAND));
+        }
         ServerCompat.model(meta, model);
         item.setItemMeta(meta);
         Presentation.decorate(item, config, key);

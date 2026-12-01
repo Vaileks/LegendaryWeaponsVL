@@ -122,12 +122,23 @@ public final class SeasonWeapons implements Listener {
     public static boolean migrateVeil(org.bukkit.configuration.file.YamlConfiguration config) {
         boolean changed = false;
         if (config.isSet("blindness.duration-ticks")
-                && config.getInt("blindness.duration-ticks") == 80) {
-            config.set("blindness.duration-ticks", 120);
+                && (config.getInt("blindness.duration-ticks") == 80
+                        || config.getInt("blindness.duration-ticks") == 120)) {
+            config.set("blindness.duration-ticks", 160);
             changed = true;
         }
         if ("bloodlegendary:blind_veil".equals(config.getString("visuals.blind-veil.model"))) {
             config.set("visuals.blind-veil.model", "runeslegendary:night_blackout");
+            changed = true;
+        }
+        if (config.isSet("passive.movement-speed-bonus")
+                && Math.abs(config.getDouble("passive.movement-speed-bonus") - .2) < .00001) {
+            config.set("passive.movement-speed-bonus", .15);
+            changed = true;
+        }
+        if (config.isSet("passive.darkness-threshold")
+                && config.getInt("passive.darkness-threshold") == 7) {
+            config.set("passive.darkness-threshold", 0);
             changed = true;
         }
         return changed;
@@ -218,24 +229,11 @@ public final class SeasonWeapons implements Listener {
         var attribute =
                 player.getAttribute(dev.vaileks.runeslegendaryv.compat.Attributes.MOVEMENT_SPEED);
         if (attribute == null) return;
-        double speed = blade.number("passive.movement-speed-bonus", .2, 0, 1);
-        var old =
-                attribute.getModifiers().stream()
-                        .filter(m -> m.getKey().equals(MOVEMENT))
-                        .findFirst()
-                        .orElse(null);
-        if (old != null && (!active || Math.abs(old.getAmount() - speed) > .0001)) {
-            attribute.removeModifier(old);
-            old = null;
-        }
-        if (active && old == null)
-            ServerCompat.addTransientModifier(
-                    attribute,
-                    new AttributeModifier(
-                            MOVEMENT,
-                            speed,
-                            AttributeModifier.Operation.MULTIPLY_SCALAR_1,
-                            org.bukkit.inventory.EquipmentSlotGroup.ANY));
+        // Remove the previous transient bonus: movement now belongs to the held item.
+        for (var old : List.copyOf(attribute.getModifiers()))
+            if (old.getKey().equals(MOVEMENT)) attribute.removeModifier(old);
+        if (active) player.addPotionEffect(new PotionEffect(PotionEffectType.SPEED, 8,
+                blade.integer("passive.darkness-speed-amplifier", 2, 0, 4), true, false, true));
     }
 
     private void removeMovement(Player player) {
@@ -381,12 +379,15 @@ public final class SeasonWeapons implements Listener {
                             radius,
                             blade.integer("visuals.particle-count", 40, 0, 100)));
             player.getWorld()
-                    .playSound(player.getLocation(), Sound.ENTITY_WARDEN_SONIC_CHARGE, .8f, .7f);
+                    .playSound(player.getLocation(),
+                            blade.config().getString("visuals.activation-sound", "minecraft:block.fire.extinguish"),
+                            (float) blade.number("visuals.activation-volume", 1, 0, 4),
+                            (float) blade.number("visuals.activation-pitch", 1, .5, 2));
         }
     }
 
     private void blind(LivingEntity target) {
-        int duration = blade.integer("blindness.duration-ticks", 120, 1, 200);
+        int duration = BlindVeil.duration(blade);
         PotionEffect effect =
                 new PotionEffect(PotionEffectType.BLINDNESS, duration, 0, true, true, true);
         BlindAttempt attempt = new BlindAttempt(target, effect);
@@ -403,10 +404,18 @@ public final class SeasonWeapons implements Listener {
                 || result.isCancelled()
                 || result.getAction() == EntityPotionEffectEvent.Action.CHANGED
                         && !result.isOverride()
-                || !target.hasPotionEffect(PotionEffectType.BLINDNESS)
-                || !(target instanceof Player player)
+                || !target.hasPotionEffect(PotionEffectType.BLINDNESS)) return;
+        if (!(target instanceof Player player)
                 || !blade.config().getBoolean("visuals.blind-veil.enabled", true)
-                || veilUnavailable) return;
+                || veilUnavailable) {
+            int hold = blade.integer("blindness.duration-ticks", 160, 1, 12000);
+            if (blade.config().getBoolean("blindness.weakness-enabled", true))
+                target.addPotionEffect(new PotionEffect(PotionEffectType.WEAKNESS, hold,
+                        blade.integer("blindness.weakness-amplifier", 0, 0, 4), true, false, true));
+            if (blade.config().getBoolean("blindness.darkness-enabled", true))
+                target.addPotionEffect(new PotionEffect(PotionEffectType.DARKNESS, hold, 0, true, false, true));
+            return;
+        }
         BlindVeil veil = blindVeils.get(player.getUniqueId());
         if (veil != null) {
             veil.refresh(duration);

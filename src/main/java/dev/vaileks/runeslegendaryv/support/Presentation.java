@@ -46,6 +46,12 @@ public final class Presentation {
                         .color(epic ? NamedTextColor.LIGHT_PURPLE : NamedTextColor.GOLD)
                         .decoration(TextDecoration.ITALIC, false));
         lore.add(1, Component.empty());
+        if (key.equals("NightBlade"))
+            lore.add(line(" +" + number(Math.max(0, Math.min(1,
+                    config.getDouble("passive.movement-speed-bonus", .15))) * 100)
+                    + "% " + dev.vaileks.runeslegendaryv.config.Language.text("tooltip.movement"),
+                    NamedTextColor.DARK_GREEN));
+
         ServerCompat.lore(meta, lore);
         String palette =
                 switch (key) {

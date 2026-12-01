@@ -35,4 +35,29 @@ with zipfile.ZipFile(Path(sys.argv[1])) as pack:
     assert all('cullface' not in face for face in plane['faces'].values())
     item = json.loads(pack.read('assets/runeslegendary/items/night_blackout.json'))
     assert item['model']['model'] == 'runeslegendary:effect/night_blackout'
+    previous_alpha = None
+    for frame in range(25):
+        png = pack.read(f'assets/runeslegendary/textures/effect/eye_{frame:02d}.png')
+        offset, compressed = 8, b''
+        while offset < len(png):
+            size, = struct.unpack_from('>I', png, offset)
+            kind, body = png[offset+4:offset+8], png[offset+8:offset+8+size]
+            if kind == b'IHDR':
+                width, height, depth, color, _, _, _ = struct.unpack('>2I5B', body)
+                assert (width, height, depth, color) == (512, 256, 8, 6)
+            if kind == b'IDAT': compressed += body
+            offset += size + 12
+        pixels = zlib.decompress(compressed)
+        stride = width * 4 + 1
+        assert all(pixels[y * stride] == 0 for y in range(height))
+        rgba = b''.join(pixels[y*stride+1:(y+1)*stride] for y in range(height))
+        assert all(rgba[i] == 0 for i in range(len(rgba)) if i % 4 != 3)
+        alpha = rgba[3::4]
+        if frame == 0: assert not any(alpha), 'The eye starts open'
+        if frame == 24: assert all(a == 255 for a in alpha), 'The eye closes without gaps'
+        if previous_alpha is not None:
+            assert all(a >= b for a, b in zip(alpha, previous_alpha)), 'Eyelids must not flicker backwards'
+        assert alpha[:width] == alpha[-width:], 'Upper and lower eyelids must match'
+        if 0 < frame < 24: assert alpha[(height // 2) * width + width // 2] == 0
+        previous_alpha = alpha
 print('BLACKOUT_ASSETS_PASS')

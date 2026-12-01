@@ -36,6 +36,17 @@ final class BlindVeil implements SeasonVisuals.Effect {
     private final double distance;
     private final boolean screenOverlay;
     private final List<ItemDisplay> panels = new ArrayList<>();
+    private final EyeOverlay eye;
+    private final int closingTicks;
+    private final int openingTicks;
+    private final int weaknessAmplifier;
+    private final boolean weaknessEnabled;
+    private final boolean darknessEnabled;
+    private boolean debuffsApplied;
+    private int age;
+    private int frame;
+    private int startFrame;
+    private boolean titleShown;
     private int remaining;
     private boolean closed;
 
@@ -45,6 +56,12 @@ final class BlindVeil implements SeasonVisuals.Effect {
         world = viewer.getWorld().getUID();
         distance = blade.number("visuals.blind-veil.distance", 1.25, .8, 2);
         screenOverlay = blade.config().getBoolean("visuals.blind-veil.screen-overlay", true);
+        eye = new EyeOverlay(viewer);
+        closingTicks = blade.integer("visuals.blind-veil.close-ticks", 12, 0, 40);
+        openingTicks = blade.integer("visuals.blind-veil.open-ticks", 16, 0, 40);
+        weaknessEnabled = blade.config().getBoolean("blindness.weakness-enabled", true);
+        darknessEnabled = blade.config().getBoolean("blindness.darkness-enabled", true);
+        weaknessAmplifier = blade.integer("blindness.weakness-amplifier", 0, 0, 4);
         refresh(duration);
         NamespacedKey model =
                 NamespacedKey.fromString(
@@ -92,7 +109,29 @@ final class BlindVeil implements SeasonVisuals.Effect {
     }
 
     void refresh(int duration) {
-        remaining = Math.max(remaining, Math.max(1, Math.min(200, duration)));
+        remaining = Math.max(remaining, Math.max(1, Math.min(12080, duration)));
+        startFrame = frame;
+        age = 0;
+        debuffsApplied = false;
+    }
+
+    static int duration(SeasonItem blade) {
+        return blade.integer("blindness.duration-ticks", 160, 1, 12000)
+                + blade.integer("visuals.blind-veil.close-ticks", 12, 0, 40)
+                + blade.integer("visuals.blind-veil.open-ticks", 16, 0, 40);
+    }
+
+    static int animationFrame(int age, int remaining, int closing, int opening, int start) {
+        if (age < closing) return start + (int) Math.round((EyeOverlay.FRAMES - start)
+                * smooth((age + 1.0) / closing));
+        if (opening > 0 && remaining <= opening)
+            return (int) Math.round(EyeOverlay.FRAMES * smooth((remaining - 1.0) / opening));
+        return EyeOverlay.FRAMES;
+    }
+
+    private static double smooth(double progress) {
+        double t = Math.max(0, Math.min(1, progress));
+        return t * t * (3 - 2 * t);
     }
 
     private Location position(int face) {
@@ -103,7 +142,8 @@ final class BlindVeil implements SeasonVisuals.Effect {
     }
 
     private Transformation transform(int face) {
-        float side = (float) (distance * 2.08);
+        float side = frame == EyeOverlay.FRAMES || !screenOverlay
+                ? (float) (distance * 2.08) : 0;
         return new Transformation(
                 new Vector3f(),
                 new Quaternionf().rotationTo(new Vector3f(0, 0, 1), NORMALS.get(face)),
@@ -128,6 +168,16 @@ final class BlindVeil implements SeasonVisuals.Effect {
             return false;
         }
         if (blindness.getDuration() >= 0) remaining = Math.min(remaining, blindness.getDuration());
+        frame = animationFrame(age++, remaining, closingTicks, openingTicks, startFrame);
+        if (!debuffsApplied && age > closingTicks) {
+            int hold = Math.max(1, remaining - openingTicks);
+            if (weaknessEnabled) viewer.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                    PotionEffectType.WEAKNESS, hold, weaknessAmplifier, true, false, true));
+            if (darknessEnabled) viewer.addPotionEffect(new org.bukkit.potion.PotionEffect(
+                    PotionEffectType.DARKNESS, hold, 0, true, false, true));
+            debuffsApplied = true;
+        }
+        if (screenOverlay) eye.show(frame);
         for (int i = 0; i < panels.size(); i++) {
             ItemDisplay panel = panels.get(i);
             if (!panel.teleport(position(i))) {
@@ -139,7 +189,13 @@ final class BlindVeil implements SeasonVisuals.Effect {
         }
         // A GUI glyph covers nearby geometry and third-person views as well.
         // Its unique private-use character is supplied by the resource-pack overlay.
-        if (screenOverlay) viewer.sendTitle("§0\uDB80\uDC01", "", 0, remaining, 0);
+        if (screenOverlay && (frame == EyeOverlay.FRAMES || !eye.available())) {
+            viewer.sendTitle("§0\uDB80\uDC01", "", 0, Math.max(1, remaining - openingTicks), 0);
+            titleShown = true;
+        } else if (titleShown) {
+            viewer.resetTitle();
+            titleShown = false;
+        }
         remaining--;
         return true;
     }
@@ -147,7 +203,8 @@ final class BlindVeil implements SeasonVisuals.Effect {
     public void close() {
         if (closed) return;
         closed = true;
-        if (screenOverlay && viewer.isOnline()) viewer.resetTitle();
+        eye.close();
+        if (titleShown && viewer.isOnline()) viewer.resetTitle();
         for (ItemDisplay panel : panels) {
             if (plugin.isEnabled()) viewer.hideEntity(plugin, panel);
             panel.remove();

@@ -15,9 +15,13 @@ passive:
   # Total damage in darkness. No additional damage-over-time effect.
   night-damage: 14.0
   # Relative movement-speed bonus: 0.20 = +20%.
-  movement-speed-bonus: 0.20
+  # Always active while held in the main hand.
+  movement-speed-bonus: 0.15
+  # Speed III in unlit areas; amplifier 2 means level III.
+  darkness-speed-amplifier: 2
   # Maximum block light (0..15). Bright light suppresses the bonus.
-  darkness-threshold: 7
+  # Zero artificial light; daylight caves must also have zero skylight.
+  darkness-threshold: 0
   # Also allow low skylight underground, rather than only nighttime.
   underground-darkness: true
 
@@ -26,10 +30,14 @@ blindness:
   cooldown-ticks: 600
   # Visible enemies within this distance, in blocks (1..16).
   radius: 6.0
-  # 120 ticks = six seconds of blackout.
-  duration-ticks: 120
+  # Fully closed time, excluding the closing and opening animation.
+  duration-ticks: 160
   # Cost submitted to compatible shield protection before applying blindness.
   shield-cost: 4.0
+  # Weakness I while the eye is shut (0 = I); Darkness is also applied.
+  weakness-enabled: true
+  weakness-amplifier: 0
+  darkness-enabled: true
 
 night:
   enabled: true
@@ -42,6 +50,10 @@ night:
   start-time: 14000
 
 visuals:
+  # Same activation sound, volume and pitch as Shadow Blade.
+  activation-sound: minecraft:block.fire.extinguish
+  activation-volume: 1.0
+  activation-pitch: 1.0
   # Particles used by the expanding activation ring (0 disables them).
   particle-count: 40
   blind-veil:
@@ -49,6 +61,9 @@ visuals:
     enabled: true
     # Full-screen title glyph; requires the updated resource-pack font provider.
     screen-overlay: true
+    # Eye closing/opening times, in ticks (20 ticks = one second).
+    close-ticks: 12
+    open-ticks: 16
     model: runeslegendary:night_blackout
     # Distance from the victim's eye to each private veil panel (0.8..2 blocks).
     distance: 1.25

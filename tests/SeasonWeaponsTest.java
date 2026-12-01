@@ -74,6 +74,9 @@ public final class SeasonWeaponsTest {
     }
 
     void blindTarget(int duration) throws Exception {
+        // Short tests exercise cleanup independently of the configured transition length.
+        module.blade.config().set("visuals.blind-veil.close-ticks", duration < 12 ? 0 : 12);
+        module.blade.config().set("visuals.blind-veil.open-ticks", duration < 12 ? 0 : 16);
         module.blade.config().set("blindness.duration-ticks", duration);
         Method blind = SeasonWeapons.class.getDeclaredMethod("blind", LivingEntity.class);
         blind.setAccessible(true);
@@ -117,12 +120,29 @@ public final class SeasonWeaponsTest {
 
     void phase(int age) throws Exception {
         if (age == 1) {
+            int previousFrame = 0;
+            for (int i = 0; i < 12; i++) {
+                int f = BlindVeil.animationFrame(i, 188 - i, 12, 16, 0);
+                check(f >= previousFrame && f <= 24, "eye closes monotonically");
+                previousFrame = f;
+            }
+            for (int i = 12; i < 172; i++)
+                check(BlindVeil.animationFrame(i, 188 - i, 12, 16, 0) == 24,
+                        "eye stays fully closed for 160 ticks");
+            previousFrame = 24;
+            for (int i = 172; i < 188; i++) {
+                int f = BlindVeil.animationFrame(i, 188 - i, 12, 16, 0);
+                check(f <= previousFrame && f >= 0, "eye opens monotonically");
+                previousFrame = f;
+            }
+            check(previousFrame == 0, "last opening frame is transparent");
+
             var previous = new org.bukkit.configuration.file.YamlConfiguration();
             previous.set("blindness.duration-ticks", 80);
             previous.set("visuals.blind-veil.model", "bloodlegendary:blind_veil");
             check(SeasonWeapons.migrateVeil(previous), "previous stock veil migrates");
-            check(previous.getInt("blindness.duration-ticks") == 120,
-                    "previous stock duration becomes six seconds");
+            check(previous.getInt("blindness.duration-ticks") == 160,
+                    "previous stock duration becomes eight seconds");
             check(previous.getString("visuals.blind-veil.model").equals("runeslegendary:night_blackout"),
                     "previous veil receives opaque model");
             check(!SeasonWeapons.migrateVeil(previous), "veil migration is idempotent");
@@ -167,6 +187,12 @@ public final class SeasonWeaponsTest {
                 p.player.getAttribute(Attribute.MAX_HEALTH).setBaseValue(100);
                 p.player.setHealth(100);
             }
+            for (int x = 12; x <= 18; x++)
+                for (int y = 78; y <= 84; y++)
+                    for (int z = 0; z <= 6; z++)
+                        world.getBlockAt(origin.getBlockX() + x, y, origin.getBlockZ() + z)
+                                .setType(x == 12 || x == 18 || y == 78 || y == 84 || z == 0 || z == 6
+                                        ? Material.STONE : Material.AIR, false);
             ItemStack blade = module.blade.getItem(), spear = module.spear.getItem();
             check(
                     module.blade.isItem(blade)
@@ -201,15 +227,26 @@ public final class SeasonWeaponsTest {
                             .anyMatch(m -> Math.abs(m.getAmount() - 13) < .001),
                     "night damage buff");
             check(
-                    owner.player.getAttribute(Attribute.MOVEMENT_SPEED).getModifiers().stream()
-                            .anyMatch(m -> m.getKey().equals(SeasonWeapons.MOVEMENT)),
-                    "night movement buff");
+                    owner.player.hasPotionEffect(PotionEffectType.SPEED)
+                            && owner.player.getPotionEffect(PotionEffectType.SPEED).getAmplifier() == 2,
+                    "darkness grants Speed III");
             target.player.getInventory().setItemInMainHand(module.blade.getItem());
             target.player.setSneaking(true);
             click(target.player);
             check(world.getTime() == 14000, "second player cannot restart server night");
         }
         if (age == 48) {
+            var cave = new Location(world, origin.getBlockX() + 15.5, 80, origin.getBlockZ() + 3.5);
+            check(NightCycle.dark(cave, module.blade), "unlit cave counts as darkness during daytime");
+            world.getBlockAt(cave).setType(Material.SEA_LANTERN, true);
+            var heldModifiers = owner.player.getInventory().getItemInMainHand().getItemMeta()
+                    .getAttributeModifiers(Attribute.MOVEMENT_SPEED);
+            check(heldModifiers != null && heldModifiers.stream().anyMatch(m -> Math.abs(m.getAmount() - .15) < .001
+                            && m.getSlotGroup() == EquipmentSlotGroup.MAINHAND),
+                    "main hand always grants exactly fifteen percent movement");
+            check(owner.player.getInventory().getItemInMainHand().getItemMeta().lore().toString().contains("15%"),
+                    "movement attribute is visible in lore");
+
             check(world.getFullTime() == time, "original frozen daylight time restored");
             check(
                     owner.player.getAttribute(Attribute.MOVEMENT_SPEED).getModifiers().stream()
@@ -250,8 +287,8 @@ public final class SeasonWeaponsTest {
                         "veil is hidden from attacker");
                 check(target.player.canSee(panel), "victim can see veil");
                 check(!panel.isPersistent(), "veil is never saved in world");
-                check(panel.getTransformation().getScale().x > 2.5f,
-                        "blackout panels cover seams at full size immediately");
+                check(panel.getTransformation().getScale().x == 0,
+                        "world panels do not obscure the closing eye aperture");
                 check(panel.getInterpolationDuration() == 0, "blackout cannot fade to a gap");
                 check(
                         panel.getItemStack()
@@ -261,25 +298,20 @@ public final class SeasonWeaponsTest {
                                 .equals("runeslegendary:night_blackout"),
                         "uses supplied resource-pack veil");
             }
-            @SuppressWarnings("unchecked")
-            var outbound = (java.util.Queue<Object>) target.channel.getClass()
-                    .getMethod("outboundMessages").invoke(target.channel);
-            boolean blackoutTitle = false;
-            for (Object packet : outbound) {
-                if (!packet.getClass().getSimpleName().equals("ClientboundSetTitleTextPacket")) continue;
-                for (Method method : packet.getClass().getMethods()) {
-                    if (method.getParameterCount() == 0
-                            && method.getReturnType().getName().equals("net.minecraft.network.chat.Component")) {
-                        Object text = method.invoke(packet);
-                        String value = (String) type("net.minecraft.network.chat.Component")
-                                .getMethod("getString").invoke(text);
-                        if (value.equals("\uDB80\uDC01")) blackoutTitle = true;
-                    }
-                }
-            }
-            check(blackoutTitle, "victim receives full-screen blackout title packet");
+            check(target.player.getInventory().getHelmet() == null
+                            || target.player.getInventory().getHelmet().getType().isAir(),
+                    "client mask never creates a real helmet");
+            var animated = module.blindVeils.get(target.player.getUniqueId());
+            for (int i = 0; i < 12; i++) check(animated.update(), "closing animation stays active");
+            check(target.player.getPotionEffect(PotionEffectType.WEAKNESS).getAmplifier() == 0,
+                    "closed eye grants Weakness I");
+            check(target.player.hasPotionEffect(PotionEffectType.DARKNESS), "closed eye grants Darkness");
+            check(target.player.getPotionEffect(PotionEffectType.DARKNESS).getDuration() >= 155,
+                    "closed-eye debuffs last eight seconds");
+            for (ItemDisplay panel : veilPanels())
+                check(panel.getTransformation().getScale().x > 2.5f, "closed eye has no world seams");
             int duration = target.player.getPotionEffect(PotionEffectType.BLINDNESS).getDuration();
-            check(duration >= 115 && duration <= 120, "default blackout lasts six seconds");
+            check(duration >= 183 && duration <= 188, "eight-second hold plus closing and opening");
             var current = module.blindVeils.get(target.player.getUniqueId());
             blindTarget(80);
             check(
@@ -292,6 +324,25 @@ public final class SeasonWeaponsTest {
             target.player.teleport(look);
         }
         if (age == 52) {
+            @SuppressWarnings("unchecked")
+            var outbound = (java.util.Queue<Object>) target.channel.getClass()
+                    .getMethod("outboundMessages").invoke(target.channel);
+            boolean blackoutTitle = false, cameraPacket = false;
+            for (Object packet : outbound) {
+                if (packet.getClass().getSimpleName().equals("ClientboundSetEquipmentPacket")) cameraPacket = true;
+                if (!packet.getClass().getSimpleName().equals("ClientboundSetTitleTextPacket")) continue;
+                for (Method method : packet.getClass().getMethods()) {
+                    if (method.getParameterCount() == 0
+                            && method.getReturnType().getName().equals("net.minecraft.network.chat.Component")) {
+                        Object text = method.invoke(packet);
+                        String value = (String) type("net.minecraft.network.chat.Component")
+                                .getMethod("getString").invoke(text);
+                        if (value.equals("\uDB80\uDC01")) blackoutTitle = true;
+                    }
+                }
+            }
+            check(cameraPacket, "victim receives screen-sized camera overlay");
+            check(blackoutTitle, "victim receives full-screen blackout title packet");
             for (ItemDisplay panel : veilPanels())
                 check(
                         Math.abs(
@@ -365,6 +416,12 @@ public final class SeasonWeaponsTest {
             check(module.flights.size() == 1, "cooldown prevents repeat flight");
         }
         if (age == 64) {
+            check(!NightCycle.dark(new Location(world, origin.getBlockX() + 15.5, 80,
+                            origin.getBlockZ() + 3.5), module.blade),
+                    "lit cave does not grant darkness power");
+            check(module.blade.integer("passive.darkness-threshold", -1, -1, 15) == 0,
+                    "darkness requires zero light rather than the former dim-light threshold");
+
             check(
                     java.util.Arrays.stream(owner.player.getInventory().getStorageContents())
                                     .filter(item -> module.spear.isItem(item))

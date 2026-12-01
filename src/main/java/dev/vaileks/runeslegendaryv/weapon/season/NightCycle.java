@@ -113,7 +113,7 @@ final class NightCycle {
     }
 
     static boolean dark(org.bukkit.Location at, SeasonItem blade) {
-        int threshold = blade.integer("passive.darkness-threshold", 7, 0, 15);
+        int threshold = blade.integer("passive.darkness-threshold", 0, 0, 15);
         if (at.getBlock().getLightFromBlocks() > threshold) return false;
         World world = at.getWorld();
         long time = world.getTime();
