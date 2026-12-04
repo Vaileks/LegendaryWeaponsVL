@@ -13,7 +13,6 @@ import java.util.Map;
 public final class SoundUtil {
     private static final Map<String, String> VANILLA =
             Map.of(
-                    "bloodstone:unicorn_horn.presence", "entity.horse.ambient",
                     "bloodstone:bloodsword.transition", "block.beacon.power_select");
     private static boolean vanillaFallback = true;
 
